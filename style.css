@@ -158,12 +158,25 @@ html[data-theme="dark"]{
   --well:inset 0 2px 6px rgba(0,0,0,.75),inset 0 -1px 0 rgba(255,255,255,.04);
 }
 html,body{background:var(--bg)}
-/* háttér: autóhifis jelenet (bg.svg) fixen az app mögött, főoldalon élénkebb */
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(180deg,rgba(226,229,234,.80),rgba(205,209,215,.92)),url(bg.svg) center top/cover no-repeat,#c9cdd3}
-html[data-theme="dark"] body::before{background:linear-gradient(180deg,rgba(7,8,10,.42),rgba(7,8,10,.68) 60%,rgba(7,8,10,.8)),url(bg.svg) center top/cover no-repeat,#08090b}
-html[data-theme="dark"] body.home::before{background:linear-gradient(180deg,rgba(7,8,10,.08),rgba(7,8,10,.4) 45%,rgba(7,8,10,.7)),url(bg.svg) center top/cover no-repeat,#08090b}
-body.home::before{background:linear-gradient(180deg,rgba(226,229,234,.55),rgba(210,214,220,.85) 50%,rgba(205,209,215,.93)),url(bg.svg) center top/cover no-repeat,#c9cdd3}
+/* háttér: élő autóhifis jelenet fixen az app mögött (pulzáló mélysugárzó, equalizer); főoldalon élénkebb */
+body::before{display:none}
+#bgscene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#08090b;pointer-events:none}
+#bgscene svg{position:absolute;inset:0;width:100%;height:100%}
+#bgscene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(226,229,234,.82),rgba(205,209,215,.7) 60%,rgba(205,209,215,.6));transition:background .4s}
+body.home #bgscene::after{background:linear-gradient(180deg,rgba(226,229,234,.50),rgba(210,214,220,.82) 50%,rgba(205,209,215,.92))}
+html[data-theme="dark"] #bgscene::after{background:linear-gradient(180deg,rgba(7,8,10,.5),rgba(7,8,10,.42) 55%,rgba(7,8,10,.3))}
+html[data-theme="dark"] body.home #bgscene::after{background:linear-gradient(180deg,rgba(7,8,10,.06),rgba(7,8,10,.38) 45%,rgba(7,8,10,.68))}
+.bg-cone,.bg-halo,.bg-ring,.bg-eq{transform-box:fill-box;transform-origin:center}
+.bg-cone{animation:thump 1.2s ease-in-out infinite}
+.bg-halo{animation:halo 1.2s ease-in-out infinite}
+.bg-ring{opacity:0;animation:ring 2.4s ease-out infinite}
+.bg-ring.r2{animation-delay:1.2s}
+.bg-eq{transform-origin:bottom;animation:eq 1s ease-in-out infinite alternate}
+@keyframes thump{0%,100%{transform:scale(1)}8%{transform:scale(1.06)}18%{transform:scale(.985)}}
+@keyframes halo{0%,100%{opacity:.18}8%{opacity:.38}}
+@keyframes ring{0%{transform:scale(.9);opacity:.6}100%{transform:scale(1.45);opacity:0}}
+@keyframes eq{0%{transform:scaleY(.15)}100%{transform:scaleY(1)}}
+
 html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dark"] .soon{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 
 /* fejléc: fejegység-kijelző hatás */
@@ -198,7 +211,7 @@ html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dar
   background:linear-gradient(180deg,#3a3e46,#1b1d22 40%,#111216);border:1px solid #000;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 18px 30px -12px rgba(0,0,0,.85),0 0 0 1px #2c3038}
 .hu .knob{width:44px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:4px 0;flex:none}
-.hu .knob i{width:40px;height:40px;border-radius:50%;background:conic-gradient(from 0deg,#5a5f68,#2a2d33,#5a5f68,#2a2d33,#5a5f68);box-shadow:inset 0 0 0 4px #1a1c20,0 3px 6px rgba(0,0,0,.6)}
+.hu .knob>i{width:40px;height:40px;border-radius:50%;background:conic-gradient(from 0deg,#5a5f68,#2a2d33,#5a5f68,#2a2d33,#5a5f68);box-shadow:inset 0 0 0 4px #1a1c20,0 3px 6px rgba(0,0,0,.6)}
 .hu .knob small{font-size:9.5px;color:#8f98a6;letter-spacing:1px}
 .hu .knob u{width:28px;height:14px;border-radius:5px;background:linear-gradient(180deg,#2c2f35,#17191c);border:1px solid #000}
 .lcd{flex:1;min-width:0;border-radius:10px;background:linear-gradient(180deg,#1a1105,#0c0802);border:1px solid #3d2a08;box-shadow:inset 0 3px 12px rgba(0,0,0,.9);padding:10px 12px 8px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
@@ -265,4 +278,18 @@ html[data-theme="dark"] #bnav{background:linear-gradient(180deg,rgba(26,29,34,.9
 .sp-logo{animation:pulse 1.2s ease-in-out infinite}
 .sp-name{letter-spacing:1px;text-shadow:0 0 18px rgba(255,170,40,.45)}
 
-@media (prefers-reduced-motion:reduce){.spec u,.sp-logo,.tool{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.spec u,.sp-logo,.tool,.bg-cone,.bg-halo,.bg-ring,.bg-eq{animation:none!important;transition:none!important}}
+
+/* fejegység bal oldalán pulzáló mélysugárzó a hangerőgomb helyett */
+.hu .knob{width:66px}
+.mini-woofer{width:62px;height:62px;border-radius:50%;position:relative;flex:none;
+  background:radial-gradient(circle,#2a2d33 0 60%,#0c0d10 61% 66%,#3a3e46 67% 70%,#16181c 71% 100%);
+  box-shadow:0 0 0 2px #1c1e22,0 0 0 3px #555b65,0 6px 12px rgba(0,0,0,.6),0 0 18px rgba(255,160,30,.25)}
+.mini-woofer b{position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4a4f58,#1d1f24 55%,#0d0e11 100%);animation:thump 1.2s ease-in-out infinite}
+.mini-woofer b::after{content:"";position:absolute;inset:30%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd27a,#f59e0b 45%,#8a4b00 100%);box-shadow:0 0 12px rgba(255,165,40,.6)}
+.mini-woofer i{position:absolute;inset:-8px;border-radius:50%;border:2px solid rgba(255,167,38,.45);opacity:0;animation:ring 2.4s ease-out infinite}
+.mini-woofer i+i{animation-delay:1.2s}
+@media (prefers-reduced-motion:reduce){.mini-woofer b,.mini-woofer i{animation:none!important}}
+
+/* a body ne takarja el a fix háttérjelenetet */
+html{background:#08090b}html:not([data-theme="dark"]){background:#c9cdd3}body{background:transparent!important}
