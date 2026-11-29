@@ -1,7 +1,31 @@
 /* Tunify – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
 window.HI18N = {
 hu: {
-  _loc: 'hu-HU', _name: 'Magyar', ph_pick: 'válassz vagy írd be', sh_front: 'Elöl', sh_rear: 'Hátul',
+  _loc: 'hu-HU', _name: 'Magyar',
+  f_falt: 'Adapterrel ez is befér (elöl)', f_ralt: 'Adapterrel ez is befér (hátul)', f_ring: 'Adaptergyűrű vastagsága',
+  with_adapter: 'adapterrel', ring_short: 'gyűrű', f_ring_spk: 'Adaptergyűrű vastagsága (ha van)',
+  with_ring: 'A gyűrűvel együtt {mm} mm szabad mélységgel számolok.', fill_factory: 'Gyári méret', fill_adapter: 'Adapterrel',
+  tag_fast_rings: 'Fast Ring sokat javított', tag_foam_strip: 'Polifoam szalag megszüntette a zörgést',
+  door_name: 'Ajtóhangolás', door_desc: 'Csillapítás, szigetelés, anyagszükséglet',
+  door_intro: 'A legjobb hangszóró is gyengén szól egy zörgő, rezonáló ajtóban. Megmondom, mennyi anyag kell a csillapításhoz, és sorra veszem, mi hova kerül.',
+  f_doors: 'Ajtók száma', doors2: '2 ajtó (csak elöl)', doors4: '4 ajtó', f_dsize: 'Ajtóméret', ds_small: 'Kisautó', ds_mid: 'Középkategória', ds_large: 'Nagy autó, SUV',
+  f_level: 'Mennyire alaposan?', lv_basic: 'Alap', lv_mid: 'Közepes', lv_full: 'Teljes',
+  door_need: 'Anyagszükséglet', r_butyl: 'Butil rezgéscsillapító', r_sheets: '50×50 cm-es lap', pcs_unit: 'db', r_strip: 'Polifoam tömítőszalag', r_rings: 'Hangszóró szivacsgyűrű', sets: 'készlet', r_foam: 'Nyitott cellás hab a kárpitra',
+  door_cov: 'A külső lemez kb. {o}%-át és a belső lemez kb. {i}%-át fedjük le butillal. A butilnak nem kell 100%-os lefedés: már 25–30% is megszünteti a lemez rezonanciáját, a többi főleg a zajcsökkentésen segít.',
+  door_hint: 'Jellemző ajtófelületekkel és 15% ráhagyással számolok. A lapméret márkánként eltér, a négyzetméter a mérvadó.',
+  door_g1: '1. A hangszóró közvetlen környezete',
+  door_g1_items: [
+    ['Öntapadós polifoam / zárt cellás habszalag', 'A hangszóró pereme vagy az adaptergyűrű alá ragasztják. Nem engedi, hogy a fém kosár közvetlenül a lemezhez vagy a műanyag kerethez érjen, így megszűnik a zörgés, és légmentesen tömít.'],
+    ['Hangszóró szivacsgyűrű (Fast Ring, Sound Wave Ring)', 'Koncentrikus körökből álló szivacskészlet. A legnagyobb gyűrű a hangszóró köré, a kárpit alá kerül. Így a hangszóró által megmozgatott levegő nem vész el a kárpit mögött, hanem egyenesen az utastérbe jut.']
+  ],
+  door_g2: '2. A teljes ajtó szigetelése (akusztikai tuning)',
+  door_g2_items: [
+    ['Butilgumi alapú rezgéscsillapító lap (pl. STP, CTK, Dynamat)', 'Nehéz, alufóliás, gyurmaszerű anyag, amit az ajtó belső fémlemezeire görgőznek. Nem engedi berezonálni a lemezt, ettől a mély feszesebb és tisztább lesz.'],
+    ['Nyitott cellás poliuretán habszivacs', 'A kárpit belső oldalára ragasztják. Elnyeli a kárpit mögötti visszhangokat és csökkenti a menetzajt.']
+  ],
+  door_steps_h: 'Így haladj',
+  door_steps: ['Szedd le a kárpitot. A patentek könnyen törnek, legyen kéznél tartalék.', 'Zsírtalanítsd a lemezeket izopropil-alkohollal, különben a butil nem tapad rendesen.', 'A butilt darabold fel, és görgővel nyomd rá, amíg a fólia mintája ki nem simul. Hidegben hajszárítóval melegítsd meg.', 'Kopogtass a lemezre: ahol már tompán koppan, ott elég. A <b>vízelvezető nyílásokat, az ablakvezetőt és a zárszerkezetet ne takard le</b>.', 'Teljes szintnél a belső lemez szervizlyukait is zárd le butillal, hogy az ajtóból zárt „doboz” legyen.', 'A hangszóró vagy az adaptergyűrű alá ragaszd fel a polifoam szalagot, majd szereld be a hangszórót.', 'A hangszóró köré ragaszd a szivacsgyűrűt (Fast Ring) úgy, hogy a kárpit felhelyezésekor rányomódjon.', 'A kárpit belső oldalára ragaszd fel a nyitott cellás habot, de a patenteket és a kapcsolók helyét hagyd szabadon.', 'Rakd vissza a kárpitot, és teszt-hanggal (például 40–80 Hz-es szinusszal) ellenőrizd, hogy nem zörög-e semmi.']
+, ph_pick: 'válassz vagy írd be', sh_front: 'Elöl', sh_rear: 'Hátul',
   nav_garage: 'Autóim', garage_sub: 'saját autók és közösség',
   my_cars: 'Saját autóim', add_car: 'Új autó', no_cars: 'Még nincs autód. Vedd fel egyszer, és a kalkulátorok onnantól az ő adataival dolgoznak.',
   active: 'aktív', make_active: 'Legyen aktív', edit: 'Szerkesztés', share: 'Megosztom', delete: 'Törlés',
@@ -176,7 +200,31 @@ hu: {
 },
 
 de: {
-  _loc: 'de-DE', _name: 'Deutsch', ph_pick: 'auswählen oder eingeben', sh_front: 'Vorne', sh_rear: 'Hinten',
+  _loc: 'de-DE', _name: 'Deutsch',
+  f_falt: 'Mit Adapter passt auch (vorne)', f_ralt: 'Mit Adapter passt auch (hinten)', f_ring: 'Stärke des Adapterrings',
+  with_adapter: 'mit Adapter', ring_short: 'Ring', f_ring_spk: 'Stärke des Adapterrings (falls vorhanden)',
+  with_ring: 'Mit dem Ring rechne ich mit {mm} mm freier Tiefe.', fill_factory: 'Serienmaß', fill_adapter: 'Mit Adapter',
+  tag_fast_rings: 'Fast Rings brachten viel', tag_foam_strip: 'Schaumband beseitigte das Klappern',
+  door_name: 'Türdämmung', door_desc: 'Dämmung, Abdichtung, Materialbedarf',
+  door_intro: 'Auch der beste Lautsprecher klingt schwach in einer klappernden, mitschwingenden Tür. Ich berechne das Dämmmaterial und erkläre, was wohin gehört.',
+  f_doors: 'Anzahl Türen', doors2: '2 Türen (nur vorne)', doors4: '4 Türen', f_dsize: 'Türgröße', ds_small: 'Kleinwagen', ds_mid: 'Mittelklasse', ds_large: 'Großes Auto, SUV',
+  f_level: 'Wie gründlich?', lv_basic: 'Basis', lv_mid: 'Mittel', lv_full: 'Komplett',
+  door_need: 'Materialbedarf', r_butyl: 'Butyl-Dämmmatte', r_sheets: 'Platten 50×50 cm', pcs_unit: 'Stk.', r_strip: 'Schaumstoff-Dichtband', r_rings: 'Lautsprecher-Schaumringe', sets: 'Sets', r_foam: 'Offenporiger Schaum für die Verkleidung',
+  door_cov: 'Etwa {o}% des Außenblechs und {i}% des Innenblechs werden mit Butyl belegt. Butyl braucht keine volle Abdeckung: Schon 25–30% stoppen die Blechresonanz, der Rest hilft vor allem gegen Geräusche.',
+  door_hint: 'Gerechnet mit typischen Türflächen und 15% Verschnitt. Plattengrößen sind je nach Marke verschieden, maßgeblich sind die Quadratmeter.',
+  door_g1: '1. Direkt am Lautsprecher',
+  door_g1_items: [
+    ['Selbstklebendes Schaumband (geschlossenzellig)', 'Wird unter den Lautsprecherrand oder den Adapterring geklebt. Der Metallkorb liegt so nicht direkt am Blech oder Kunststoffrahmen an: kein Klappern, und es dichtet luftdicht ab.'],
+    ['Lautsprecher-Schaumringe (Fast Rings, Sound Wave Rings)', 'Ein Set aus konzentrischen Schaumringen. Der größte Ring kommt um den Lautsprecher unter die Türverkleidung. So geht die bewegte Luft nicht hinter der Verkleidung verloren, sondern gelangt direkt in den Innenraum.']
+  ],
+  door_g2: '2. Dämmung der ganzen Tür (Akustik-Tuning)',
+  door_g2_items: [
+    ['Butyl-Dämmmatten (z. B. STP, CTK, Dynamat)', 'Schweres, alukaschiertes, knetartiges Material, das auf die inneren Türbleche gerollt wird. Es verhindert, dass das Blech mitschwingt, der Bass wird straffer und sauberer.'],
+    ['Offenporiger PU-Schaum', 'Wird auf die Innenseite der Türverkleidung geklebt. Er schluckt Reflexionen hinter der Verkleidung und senkt Fahrgeräusche.']
+  ],
+  door_steps_h: 'So gehst du vor',
+  door_steps: ['Verkleidung abnehmen. Die Clips brechen leicht, halte Ersatz bereit.', 'Bleche mit Isopropylalkohol entfetten, sonst haftet das Butyl nicht richtig.', 'Butyl zuschneiden und mit der Rolle andrücken, bis das Folienmuster glatt ist. Bei Kälte mit dem Föhn anwärmen.', 'Auf das Blech klopfen: Wo es dumpf klingt, reicht es. <b>Wasserabläufe, Fensterführung und Schloss nicht abdecken</b>.', 'Bei „Komplett“ auch die Serviceöffnungen im Innenblech mit Butyl verschließen, damit die Tür ein geschlossenes „Gehäuse“ wird.', 'Schaumband unter Lautsprecher oder Adapterring kleben, dann den Lautsprecher einbauen.', 'Den Schaumring (Fast Ring) so um den Lautsprecher kleben, dass die Verkleidung beim Aufsetzen darauf drückt.', 'Offenporigen Schaum auf die Verkleidungsinnenseite kleben, Clips und Schalteraussparungen freilassen.', 'Verkleidung montieren und mit einem Testton (z. B. 40–80 Hz Sinus) prüfen, ob noch etwas klappert.']
+, ph_pick: 'auswählen oder eingeben', sh_front: 'Vorne', sh_rear: 'Hinten',
   nav_garage: 'Meine Autos', garage_sub: 'eigene Autos und Community',
   my_cars: 'Meine Autos', add_car: 'Neues Auto', no_cars: 'Noch kein Auto. Lege es einmal an, dann rechnen die Rechner mit seinen Daten.',
   active: 'aktiv', make_active: 'Aktiv setzen', edit: 'Bearbeiten', share: 'Teilen', delete: 'Löschen',
@@ -343,7 +391,31 @@ de: {
 },
 
 en: {
-  _loc: 'en-GB', _name: 'English', ph_pick: 'pick or type', sh_front: 'Front', sh_rear: 'Rear',
+  _loc: 'en-GB', _name: 'English',
+  f_falt: 'Also fits with adapter (front)', f_ralt: 'Also fits with adapter (rear)', f_ring: 'Adapter ring thickness',
+  with_adapter: 'with adapter', ring_short: 'ring', f_ring_spk: 'Adapter ring thickness (if any)',
+  with_ring: 'Including the ring, I\'m working with {mm} mm of free depth.', fill_factory: 'Factory size', fill_adapter: 'With adapter',
+  tag_fast_rings: 'Fast Rings helped a lot', tag_foam_strip: 'Foam strip stopped the rattle',
+  door_name: 'Door tuning', door_desc: 'Deadening, sealing, materials needed',
+  door_intro: 'Even the best speaker sounds weak in a rattling, resonating door. I work out how much deadening you need and go through what goes where.',
+  f_doors: 'Number of doors', doors2: '2 doors (front only)', doors4: '4 doors', f_dsize: 'Door size', ds_small: 'Small car', ds_mid: 'Mid-size', ds_large: 'Large car, SUV',
+  f_level: 'How thorough?', lv_basic: 'Basic', lv_mid: 'Medium', lv_full: 'Full',
+  door_need: 'Materials needed', r_butyl: 'Butyl deadening', r_sheets: '50×50 cm sheets', pcs_unit: 'pcs', r_strip: 'Foam sealing strip', r_rings: 'Speaker foam rings', sets: 'sets', r_foam: 'Open-cell foam for the door card',
+  door_cov: 'About {o}% of the outer skin and {i}% of the inner skin get butyl. Butyl doesn\'t need full coverage: 25–30% already stops the panel ringing, the rest mainly helps with noise.',
+  door_hint: 'Based on typical door areas plus 15% waste. Sheet sizes vary by brand, so go by square metres.',
+  door_g1: '1. Right around the speaker',
+  door_g1_items: [
+    ['Self-adhesive closed-cell foam strip', 'Stuck under the speaker rim or the adapter ring. It stops the metal basket touching the door metal or the plastic frame, so nothing rattles, and it seals airtight.'],
+    ['Speaker foam rings (Fast Rings, Sound Wave Rings)', 'A set of concentric foam rings. The largest goes around the speaker, under the door card. The air the speaker moves then goes straight into the cabin instead of getting lost behind the trim.']
+  ],
+  door_g2: '2. Treating the whole door (acoustic tuning)',
+  door_g2_items: [
+    ['Butyl deadening sheets (e.g. STP, CTK, Dynamat)', 'A heavy, foil-backed, putty-like material rolled onto the inner metal of the door. It stops the panels resonating, so bass is tighter and cleaner.'],
+    ['Open-cell polyurethane foam', 'Stuck to the inside of the door card. It soaks up reflections behind the trim and cuts road noise.']
+  ],
+  door_steps_h: 'Step by step',
+  door_steps: ['Take off the door card. Clips break easily, so have spares.', 'Degrease the metal with isopropyl alcohol, or the butyl won\'t stick properly.', 'Cut the butyl to size and roll it down until the foil pattern is flat. Warm it with a hair dryer in cold weather.', 'Knock on the panel: where it sounds dull, you have enough. <b>Don\'t cover drain holes, the window channel or the lock mechanism</b>.', 'For Full, seal the service holes in the inner skin with butyl too, so the door becomes a closed "box".', 'Stick the foam strip under the speaker or adapter ring, then fit the speaker.', 'Stick the foam ring (Fast Ring) around the speaker so the door card presses onto it when refitted.', 'Glue open-cell foam to the inside of the door card, leaving clips and switch openings clear.', 'Refit the door card and check with a test tone (e.g. a 40–80 Hz sine) that nothing rattles.']
+, ph_pick: 'pick or type', sh_front: 'Front', sh_rear: 'Rear',
   nav_garage: 'My cars', garage_sub: 'your cars and the community',
   my_cars: 'My cars', add_car: 'New car', no_cars: 'No cars yet. Add yours once and the calculators will use its data from then on.',
   active: 'active', make_active: 'Make active', edit: 'Edit', share: 'Share', delete: 'Delete',

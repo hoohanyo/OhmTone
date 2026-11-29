@@ -138,6 +138,7 @@
   function spkFit(p) {
     var z = spkById(p.size); if (!z) return { err: 'e_missing' };
     var r = { z: z };
+    if (p.depth > 0 && p.ring > 0) { p.depth += p.ring; r.withRing = p.depth; }
     if (p.depth > 0) {
       if (p.depth >= z.depth[1]) r.fit = 'ok';
       else if (p.depth >= z.depth[0]) r.fit = 'slim';
@@ -163,6 +164,23 @@
     if (p.rms > 0 && p.pw > 0) r.ratio = p.pw / p.rms;
     if (p.src === 'hu' && p.sens > 0) r.quiet = p.sens < 88;
     return r;
+  }
+
+
+  /* ---------- AJTÓHANGOLÁS (csillapítás) ---------- */
+  // jellemző felületek ajtónként (m²): külső lemez belső oldala, belső lemez, kárpit belső oldala
+  var DOOR = { small: { outer: 0.35, inner: 0.30 }, mid: { outer: 0.45, inner: 0.38 }, large: { outer: 0.55, inner: 0.46 } };
+  var LEVEL = { basic: { outer: 0.25, inner: 0, foam: 0 }, mid: { outer: 0.5, inner: 0.5, foam: 1 }, full: { outer: 0.75, inner: 1, foam: 1 } };
+  // p: doors (db), size 'small'|'mid'|'large', level 'basic'|'mid'|'full', spk (hangszóróméret-azonosító)
+  function doorKit(p) {
+    var d = DOOR[p.size], l = LEVEL[p.level], n = p.doors;
+    if (!d || !l || !(n > 0)) return { err: 'e_missing' };
+    var waste = 1.15;
+    var butyl = n * (d.outer * l.outer + d.inner * l.inner) * waste;
+    var foam = n * d.inner * 0.9 * l.foam * waste;
+    var z = spkById(p.spk) || spkById('165'), cut = z.cut.length === 1 ? Math.PI * (z.cut[0] + 12) : Math.PI * ((z.cut[0] + z.cut[1]) / 2 + 12);
+    var strip = n * cut / 1000 * 1.1;
+    return { butyl: butyl, sheets: Math.ceil(butyl / 0.25), foam: foam, strip: strip, rings: n, outerPct: l.outer * 100, innerPct: l.inner * 100 };
   }
 
   /* ---------- IMPEDANCIA ---------- */
@@ -287,6 +305,6 @@
   var api = { sealed: sealed, sealedFromVb: sealedFromVb, sealedResp: sealedResp, ventedSuggest: ventedSuggest,
     ventedResp: ventedResp, vented: vented, findF3: findF3, port: port, boxDims: boxDims, impedance: impedance,
     ampMatch: ampMatch, powerWire: powerWire, crossover: crossover, nearestE12: nearestE12, timeAlign: timeAlign,
-    gain: gain, SPK: SPK, spkFit: spkFit, spkPower: spkPower, CABLES: CABLES, FUSES: FUSES, round: round };
+    gain: gain, SPK: SPK, spkFit: spkFit, spkPower: spkPower, doorKit: doorKit, CABLES: CABLES, FUSES: FUSES, round: round };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HCalc = api;
 })(this);

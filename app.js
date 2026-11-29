@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.7.1';
+  var APP_VERSION = '0.8';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -22,6 +22,7 @@
     gauge: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.2"/>',
     spk: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
     car: '<path d="M5 16.5V12l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4.5"/><path d="M3.5 16.5h17v2h-17z"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/><path d="M5 12h14"/>',
+    door: '<path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M3 21h18"/><circle cx="12" cy="13" r="3.2"/><path d="M8 7h8"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
@@ -39,7 +40,8 @@
   var DEF = {
     box: { type: 'sealed', fs: '', qts: '', vas: '', sd: '', xmax: '', disp: '', n: '1', qtc: '0.8', sMode: 'qtc', vbS: '', vbV: '', fbV: '',
       shape: 'round', pd: '10', pw: '5', ph: '25', np: '1', cabin: 'none', H: '380', D: '400', t: '18', brace: '0', dbl: false },
-    spk: { size: '165', pos: 'front', depth: '', hole: '', stype: 'comp', sens: '', rms: '', src: 'hu', pw: '18', sub: '1' },
+    spk: { size: '165', pos: 'front', depth: '', ring: '', hole: '', stype: 'comp', sens: '', rms: '', src: 'hu', pw: '18', sub: '1' },
+    door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
     amp: { ampRms: '', spkRms: '', n: '1' },
     wire: { watt: '', cls: 'd', volt: '13.8', len: '5', gnd: '0.5', mat: 'cu' },
@@ -253,10 +255,10 @@
     form: function (s) {
       var ac = activeCar();
       return '<p class="intro">' + T('spk_intro') + '</p>' +
-        (ac ? '<div class="card carbar"><div><small>' + T('active_car') + '</small><b>' + esc(carName(ac)) + '</b></div><button class="btn sm ac" data-act="fillcar">' + T('fill_car') + '</button></div>' : '<div class="card carbar"><div><small>' + T('no_active') + '</small></div><button class="btn sm" data-tab="garage">' + T('nav_garage') + ' →</button></div>') +
+        (ac ? '<div class="card carbar"><div><small>' + T('active_car') + '</small><b>' + esc(carName(ac)) + '</b></div><div class="row">' + (((s.pos === 'rear') ? ac.rAlt : ac.fAlt) ? '<button class="btn sm" data-act="fillcar">' + T('fill_factory') + '</button><button class="btn sm ac" data-act="fillcar" data-alt="1">' + T('fill_adapter') + '</button>' : '<button class="btn sm ac" data-act="fillcar">' + T('fill_car') + '</button>') + '</div></div>' : '<div class="card carbar"><div><small>' + T('no_active') + '</small></div><button class="btn sm" data-tab="garage">' + T('nav_garage') + ' →</button></div>') +
         '<div class="card">' + CARDH(T('spk_size'), true) + CHIPS('size', C.SPK.map(function (z) { return [z.id, sizeLbl(z)]; })) +
         '<div class="fld mt"><label>' + T('spk_pos') + '</label>' + SEG('pos', [['front', T('pos_front')], ['rear', T('pos_rear')]]) + '</div></div>' +
-        '<div class="card"><h3>' + T('spk_fit_h') + '</h3><div class="fields">' + F('depth', T('f_sdepth'), 'mm') + F('hole', T('f_hole'), 'mm', { ph: T('ph_opt') }) + '</div><div id="fit"></div></div>' +
+        '<div class="card"><h3>' + T('spk_fit_h') + '</h3><div class="fields">' + F('depth', T('f_sdepth'), 'mm') + F('ring', T('f_ring_spk'), 'mm', { ph: T('ph_opt') }) + F('hole', T('f_hole'), 'mm', { ph: T('ph_opt'), wide: true }) + '</div><div id="fit"></div></div>' +
         '<div class="card"><h3>' + T('spk_pow_h') + '</h3><div class="fields">' +
         '<div class="fld wide"><label>' + T('f_stype') + '</label>' + SEG('stype', [['comp', T('st_comp')], ['coax', T('st_coax')]]) + '</div>' +
         F('sens', T('f_sens'), 'dB') + F('rms', T('f_srms'), 'W') +
@@ -266,10 +268,11 @@
         '</div></div><div id="out"></div>';
     },
     out: function (s) {
-      var f = C.spkFit({ size: s.size, depth: num(s.depth), hole: num(s.hole) }), z = f.z, h = '';
+      var f = C.spkFit({ size: s.size, depth: num(s.depth), ring: num(s.ring), hole: num(s.hole) }), z = f.z, h = '';
       // beépítés
       var cut = z.cut.length === 1 ? 'Ø ' + fmt(z.cut[0], 0) : fmt(z.cut[0], 0) + ' × ' + fmt(z.cut[1], 0);
       h += '<div class="res">' + KV(T('r_cut'), cut, 'mm', true) + KV(T('r_depth'), fmt(z.depth[0], 0) + '–' + fmt(z.depth[1], 0), 'mm') + '</div>';
+      if (f.withRing) h += MSG('info', T('with_ring', { mm: f.withRing }));
       if (f.fit === 'ok') h += MSG('ok', T('fit_ok'));
       else if (f.fit === 'slim') h += MSG('warn', T('fit_slim'));
       else if (f.fit === 'no') h += MSG('err', T('fit_no', { mm: f.spacer }));
@@ -296,6 +299,35 @@
       o += MSG('info', T(s.stype === 'comp' ? 'comp_tip' : 'coax_tip'));
       o += '<div class="row mt"><button class="btn sm" data-goto="xo">' + T('xo_name') + ' →</button><button class="btn sm" data-goto="amp">' + T('amp_name') + ' →</button></div></div>';
       $('#out').innerHTML = o;
+    }
+  };
+
+
+  /* ===== AJTÓHANGOLÁS ===== */
+  CALCS.door = {
+    ic: 'door', isNew: true,
+    form: function () {
+      return '<p class="intro">' + T('door_intro') + '</p>' +
+        '<div class="card"><h3>' + T('data_h') + '</h3><div class="fields">' +
+        '<div class="fld wide"><label>' + T('f_doors') + '</label>' + CHIPS('doors', [['2', T('doors2')], ['4', T('doors4')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_dsize') + '</label>' + SEG('dsize', [['small', T('ds_small')], ['mid', T('ds_mid')], ['large', T('ds_large')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_level') + '</label>' + SEG('level', [['basic', T('lv_basic')], ['mid', T('lv_mid')], ['full', T('lv_full')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('spk_size') + '</label>' + CHIPS('spk', C.SPK.map(function (z) { return [z.id, z.cm.replace(',', dec()) + ' cm']; })) + '</div>' +
+        '</div></div><div id="out"></div>';
+    },
+    out: function (s) {
+      var r = C.doorKit({ doors: num(s.doors), size: s.dsize, level: s.level, spk: s.spk });
+      if (r.err) { $('#out').innerHTML = info(T(r.err)); return; }
+      var h = '<div class="card"><h3>' + T('door_need') + '</h3><div class="res">' +
+        KV(T('r_butyl'), fmt(r.butyl, 2), 'm²', true) + KV(T('r_sheets'), r.sheets, T('pcs_unit')) +
+        KV(T('r_strip'), fmt(r.strip, 1), 'm') + KV(T('r_rings'), r.rings, T('sets')) +
+        (r.foam ? KV(T('r_foam'), fmt(r.foam, 2), 'm²') : '') + '</div>' +
+        MSG('info', T('door_cov', { o: fmt(r.outerPct, 0), i: fmt(r.innerPct, 0) })) +
+        '<div class="hint">' + T('door_hint') + '</div></div>';
+      h += '<div class="card"><h3>' + T('door_g1') + '</h3><dl class="gl">' + T('door_g1_items').map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>';
+      h += '<div class="card"><h3>' + T('door_g2') + '</h3><dl class="gl">' + T('door_g2_items').map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>';
+      h += '<div class="card"><h3>' + T('door_steps_h') + '</h3><ol class="steps">' + T('door_steps').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
+      $('#out').innerHTML = h;
     }
   };
 
@@ -516,10 +548,11 @@
     for (var y = yNow; y >= 1960; y--) o += '<option value="' + y + '"' + (cur === String(y) ? ' selected' : '') + '>' + y + '</option>';
     return '<div class="fld"><label>' + label + '</label><div class="inp"><select data-g="' + k + '">' + o + '</select></div></div>';
   }
-  var TAGS = ['fit_direct', 'needs_adapter', 'needs_spacer', 'window_hit', 'rattle', 'deaden', 'hu_enough', 'needs_amp', 'tweeter_apillar', 'easy', 'hard'];
+  var TAGS = ['fit_direct', 'needs_adapter', 'needs_spacer', 'window_hit', 'rattle', 'deaden', 'hu_enough', 'needs_amp', 'tweeter_apillar', 'easy', 'hard', 'fast_rings', 'foam_strip'];
   var G = { edit: null, q: '', exp: null, busy: false, msg: null };
   function okName(s, min) { s = String(s || '').trim(); return s.length >= min && s.length <= 40 && /^[0-9A-Za-zÀ-ž .\-\/+()]*$/.test(s); }
   function carName(c) { return c.make + ' ' + c.model + ' (' + c.yFrom + (c.yTo && c.yTo != c.yFrom ? '–' + c.yTo : '') + ')'; }
+  function posTxt(c, f) { var sz = f ? c.front : c.rear, alt = f ? c.fAlt : c.rAlt, dp = f ? c.fDepth : c.rDepth, rg = f ? c.fRing : c.rRing; return '<b>' + sizeTxt(sz) + '</b>' + (dp ? ' · ' + dp + ' mm' : '') + (alt ? ' <span class="alt">(' + T('with_adapter') + ': <b>' + sizeTxt(alt) + '</b>' + (rg ? ', ' + T('ring_short') + ' ' + rg + ' mm' : '') + ')</span>' : ''); }
   function sizeTxt(id) { if (!id || id === '-') return T('sz_none'); var z = C.SPK.filter(function (x) { return x.id === id; })[0]; return z ? z.cm.replace(',', dec()) + ' cm' : id; }
   function activeCar() { return (S.cars || []).filter(function (c) { return c.id === S.activeCar; })[0] || null; }
   function sizeOpts(cur) { return '<option value="-"' + (cur === '-' ? ' selected' : '') + '>' + T('sz_none') + '</option>' + C.SPK.map(function (z) { return '<option value="' + z.id + '"' + (cur === z.id ? ' selected' : '') + '>' + esc(z.cm.replace(',', dec()) + ' cm · ' + z.inch.replace(',', dec())) + '</option>'; }).join(''); }
@@ -560,7 +593,7 @@
     (S.cars || []).forEach(function (c) {
       var on = c.id === S.activeCar;
       h += '<div class="car' + (on ? ' on' : '') + '"><div class="car-t"><b>' + esc(carName(c)) + '</b>' + (on ? '<span class="tag">' + T('active') + '</span>' : '') + '</div>' +
-        '<div class="car-s">' + T('sh_front') + ': <b>' + sizeTxt(c.front) + '</b>' + (c.fDepth ? ' · ' + c.fDepth + ' mm' : '') + ' &nbsp;|&nbsp; ' + T('sh_rear') + ': <b>' + sizeTxt(c.rear) + '</b>' + (c.rDepth ? ' · ' + c.rDepth + ' mm' : '') + (c.huW ? ' &nbsp;|&nbsp; ' + T('src_hu') + ': ' + c.huW + ' W' : '') + '</div>' +
+        '<div class="car-s">' + T('sh_front') + ': ' + posTxt(c, true) + '<br>' + T('sh_rear') + ': ' + posTxt(c, false) + (c.huW ? ' &nbsp;|&nbsp; ' + T('src_hu') + ': ' + c.huW + ' W' : '') + '</div>' +
         '<div class="row mt">' + (on ? '' : '<button class="btn sm" data-gact="act" data-id="' + c.id + '">' + T('make_active') + '</button>') +
         '<button class="btn sm" data-gact="edit" data-id="' + c.id + '">' + T('edit') + '</button>' +
         (CFG.api ? '<button class="btn sm" data-gact="share" data-id="' + c.id + '">' + T('share') + '</button>' : '') +
@@ -571,7 +604,9 @@
         GF('make', T('f_make'), '', { text: true, list: 'makes', ph: T('ph_pick') }) + GF('model', T('f_model'), '', { text: true, list: 'models', ph: T('ph_pick') }) +
         GY('yFrom', T('f_yfrom')) + GY('yTo', T('f_yto'), true) +
         GS('front', T('f_front')) + GF('fDepth', T('f_fdepth'), 'mm', { ph: T('ph_opt') }) +
+        GS('fAlt', T('f_falt')) + GF('fRing', T('f_ring'), 'mm', { ph: T('ph_opt') }) +
         GS('rear', T('f_rear')) + GF('rDepth', T('f_rdepth'), 'mm', { ph: T('ph_opt') }) +
+        GS('rAlt', T('f_ralt')) + GF('rRing', T('f_ring'), 'mm', { ph: T('ph_opt') }) +
         GF('huW', T('f_huw'), 'W', { ph: '18', wide: true }) +
         '</div><div class="row mt"><button class="btn ac" data-gact="save">' + T('save') + '</button><button class="btn" data-gact="cancel">' + T('cancel') + '</button></div>' +
         (G.edit.err ? MSG('err', T(G.edit.err)) : '') + '<div class="hint">' + T('car_hint') + '</div></div>';
@@ -591,7 +626,7 @@
       list.forEach(function (c) {
         var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4);
         h += '<div class="car"><div class="car-t"><b>' + esc(carName(c)) + '</b><span class="tag">✓ ' + c.confirms + '</span></div>' +
-          '<div class="car-s">' + T('sh_front') + ': <b>' + sizeTxt(c.front) + '</b>' + (c.fDepth ? ' · ' + c.fDepth + ' mm' : '') + ' &nbsp;|&nbsp; ' + T('sh_rear') + ': <b>' + sizeTxt(c.rear) + '</b>' + (c.rDepth ? ' · ' + c.rDepth + ' mm' : '') + '</div>' +
+          '<div class="car-s">' + T('sh_front') + ': ' + posTxt(c, true) + '<br>' + T('sh_rear') + ': ' + posTxt(c, false) + '</div>' +
           (c.exps ? '<div class="car-s">' + stars(c.stars) + ' <span>' + T('n_exps', { n: c.exps }) + '</span></div>' : '') +
           (tags.length ? '<div class="chips mt">' + tags.map(function (t) { return '<span class="chip sm">' + tagLbl(t) + ' · ' + c.tags[t] + '</span>'; }).join('') + '</div>' : '') +
           '<div class="row mt"><button class="btn sm" data-gact="take" data-id="' + c.id + '">' + T('take') + '</button><button class="btn sm" data-gact="confirm" data-id="' + c.id + '">' + T('confirm') + '</button><button class="btn sm" data-gact="exp" data-id="' + c.id + '">' + T('experience') + '</button><button class="btn sm" data-gact="report" data-id="' + c.id + '">' + T('report') + '</button></div>' +
@@ -619,7 +654,8 @@
     if (!(yT >= yF && yT <= yNow)) yT = yF;
     if ((e.front || '-') === '-' && (e.rear || '-') === '-') { e.err = 'e_nosize'; return false; }
     var dep = function (v) { var n = parseInt(v, 10); return n >= 20 && n <= 200 ? n : ''; };
-    var c = { id: e.id || ('m' + Date.now().toString(36)), make: e.make.trim(), model: e.model.trim(), yFrom: yF, yTo: yT, front: e.front || '-', rear: e.rear || '-', fDepth: dep(e.fDepth), rDepth: dep(e.rDepth), huW: parseInt(e.huW, 10) > 0 ? parseInt(e.huW, 10) : '' };
+    var ring = function (v) { var n = parseInt(v, 10); return n >= 1 && n <= 60 ? n : ''; };
+    var c = { id: e.id || ('m' + Date.now().toString(36)), make: e.make.trim(), model: e.model.trim(), yFrom: yF, yTo: yT, front: e.front || '-', rear: e.rear || '-', fDepth: dep(e.fDepth), rDepth: dep(e.rDepth), fAlt: e.fAlt && e.fAlt !== '-' ? e.fAlt : '', rAlt: e.rAlt && e.rAlt !== '-' ? e.rAlt : '', fRing: ring(e.fRing), rRing: ring(e.rRing), huW: parseInt(e.huW, 10) > 0 ? parseInt(e.huW, 10) : '' };
     S.cars = S.cars || [];
     var i = S.cars.map(function (x) { return x.id; }).indexOf(c.id);
     if (i > -1) S.cars[i] = c; else S.cars.push(c);
@@ -638,9 +674,9 @@
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       S.cars = S.cars.filter(function (c) { return c.id !== id; }); if (S.activeCar === id) S.activeCar = S.cars[0] ? S.cars[0].id : null; save();
     }
-    else if (a === 'share') { send({ action: 'addCar', make: car.make, model: car.model, yFrom: car.yFrom, yTo: car.yTo, front: car.front, rear: car.rear, fDepth: car.fDepth, rDepth: car.rDepth }, 'c_shared'); return; }
+    else if (a === 'share') { send({ action: 'addCar', make: car.make, model: car.model, yFrom: car.yFrom, yTo: car.yTo, front: car.front, rear: car.rear, fDepth: car.fDepth, rDepth: car.rDepth, fAlt: car.fAlt || '-', rAlt: car.rAlt || '-', fRing: car.fRing, rRing: car.rRing }, 'c_shared'); return; }
     else if (a === 'take') {
-      S.cars = S.cars || []; var nc = { id: 'm' + Date.now().toString(36), make: comm.make, model: comm.model, yFrom: comm.yFrom, yTo: comm.yTo, front: comm.front, rear: comm.rear, fDepth: comm.fDepth || '', rDepth: comm.rDepth || '', huW: '' };
+      S.cars = S.cars || []; var nc = { id: 'm' + Date.now().toString(36), make: comm.make, model: comm.model, yFrom: comm.yFrom, yTo: comm.yTo, front: comm.front, rear: comm.rear, fDepth: comm.fDepth || '', rDepth: comm.rDepth || '', fAlt: comm.fAlt || '', rAlt: comm.rAlt || '', fRing: comm.fRing || '', rRing: comm.rRing || '', huW: '' };
       S.cars.push(nc); S.activeCar = nc.id; save(); G.msg = ['ok', T('c_taken')];
     }
     else if (a === 'confirm') { send({ action: 'confirm', id: id }, 'c_confirmed'); return; }
@@ -754,8 +790,9 @@
     }
     if (t.dataset.act === 'fillcar') {
       var ac = activeCar(), sp = cur(); if (!ac) return;
-      var front = sp.pos !== 'rear', sz = front ? ac.front : ac.rear, dp = front ? ac.fDepth : ac.rDepth;
+      var front = sp.pos !== 'rear', useAlt = !!t.dataset.alt, sz = useAlt ? (front ? ac.fAlt : ac.rAlt) : (front ? ac.front : ac.rear), dp = front ? ac.fDepth : ac.rDepth;
       if (sz && sz !== '-') sp.size = sz;
+      sp.ring = useAlt ? String((front ? ac.fRing : ac.rRing) || '') : '';
       sp.depth = dp ? String(dp) : sp.depth; if (ac.huW) { sp.pw = String(ac.huW); sp.src = 'hu'; }
       save(); var yy = window.scrollY; viewCalc(curId); window.scrollTo(0, yy); return;
     }

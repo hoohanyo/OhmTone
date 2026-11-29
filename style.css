@@ -315,3 +315,6 @@ html{background:#08090b}html:not([data-theme="dark"]){background:#c9cdd3}body{ba
 .inp:has(select){position:relative}
 .inp:has(select)::after{content:"";position:absolute;right:13px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(45deg);pointer-events:none}
 .inp select{padding-right:30px}
+
+.car-s .alt{color:var(--ac)}.car-s .alt b{color:var(--ac)}
+.carbar .row{gap:6px;justify-content:flex-end}
