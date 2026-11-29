@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.4';
+  var APP_VERSION = '0.4.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -520,7 +520,7 @@
   // 3D döntés az eszközcsempéken (egér és ujj)
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function tilt(e) {
-    if (reduce) return;
+    if (reduce || e.pointerType !== 'mouse') return; // érintésnél nem dönt (görgetésnél beragadt)
     var el = e.target.closest && e.target.closest('.tool'); if (!el) return;
     var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     el.style.transform = 'rotateX(' + ((0.5 - y) * 14).toFixed(1) + 'deg) rotateY(' + ((x - 0.5) * 16).toFixed(1) + 'deg) translateZ(6px)';
@@ -528,9 +528,9 @@
   }
   function untilt(e) { var el = e.target.closest && e.target.closest('.tool'); if (el) { el.style.transform = ''; el.style.setProperty('--glare', '0'); } }
   document.addEventListener('pointermove', tilt);
-  document.addEventListener('pointerdown', tilt);
   document.addEventListener('pointerout', untilt);
-  document.addEventListener('pointerup', function (e) { setTimeout(function () { untilt(e); }, 120); });
+  document.addEventListener('pointercancel', untilt);
+  window.addEventListener('scroll', function () { $$('.tool').forEach(function (el) { el.style.transform = ''; el.style.setProperty('--glare', '0'); }); }, { passive: true });
   window.addEventListener('popstate', function () { if (curId) go(tab); });
 
   /* ---------- indulás ---------- */
