@@ -12,8 +12,8 @@
   // p: fs (Hz), qts, vas (L), n (db), qtc (cél)
   function sealed(p) {
     var n = p.n || 1, vas = p.vas * n, qtc = p.qtc;
-    if (!(p.fs > 0 && p.qts > 0 && vas > 0)) return { err: 'e_ts' };
-    if (qtc <= p.qts) return { err: 'e_qtc', ep: { qts: p.qts } };
+    if (!(p.fs > 0 && p.qts > 0 && vas > 0)) return { err: 'Hiányzó paraméter (Fs, Qts, Vas).' };
+    if (qtc <= p.qts) return { err: 'A cél Qtc nagyobb kell legyen, mint a hangszóró Qts értéke (' + p.qts + ').' };
     var alpha = Math.pow(qtc / p.qts, 2) - 1;
     var vb = vas / alpha;
     var fc = p.fs * qtc / p.qts;
@@ -39,7 +39,7 @@
   // Javasolt hangolás (Keele-féle közelítés, autóban jellemzően kicsit mélyebbre hangolnak)
   function ventedSuggest(p) {
     var n = p.n || 1, vas = p.vas * n;
-    if (!(p.fs > 0 && p.qts > 0 && vas > 0)) return { err: 'e_ts' };
+    if (!(p.fs > 0 && p.qts > 0 && vas > 0)) return { err: 'Hiányzó paraméter (Fs, Qts, Vas).' };
     var vb = 20 * Math.pow(p.qts, 3.3) * vas;
     var fb = 0.42 * p.fs * Math.pow(p.qts, -0.96);
     return { vb: vb, fb: fb };
@@ -72,7 +72,7 @@
   }
   function vented(p) {
     var n = p.n || 1, vasT = p.vas * n;
-    if (!(p.fs > 0 && p.qts > 0 && vasT > 0 && p.vb > 0 && p.fb > 0)) return { err: 'e_missing' };
+    if (!(p.fs > 0 && p.qts > 0 && vasT > 0 && p.vb > 0 && p.fb > 0)) return { err: 'Hiányzó paraméter.' };
     var fn = function (f) { return ventedResp(p.fs, p.qts, vasT, p.vb, p.fb, f); };
     return { vb: p.vb, fb: p.fb, f3: findF3(fn, 5, 300) };
   }
@@ -83,7 +83,7 @@
     var np = p.np || 1, area, de;
     if (p.shape === 'slot') { area = p.w * p.h; de = 2 * Math.sqrt(area / Math.PI); }
     else { area = Math.PI * p.d * p.d / 4; de = p.d; }
-    if (!(area > 0 && p.vb > 0 && p.fb > 0)) return { err: 'e_port' };
+    if (!(area > 0 && p.vb > 0 && p.fb > 0)) return { err: 'Hiányzó adat a csőhöz.' };
     var k = p.shape === 'slot' ? (p.wallSlot ? 0.85 : 0.732) : 0.732;  // végkorrekció × egyenértékű átmérő
     var c2 = Math.pow(C_PORT * 100, 2) / (4 * Math.PI * Math.PI) / 1000; // cm, liter
     var len = c2 * area * np / (p.fb * p.fb * p.vb) - k * de;
@@ -95,7 +95,7 @@
       var vd = (p.sd / 1e4) * (p.xmax / 1000) * (p.ndrv || 1); // m³
       res.vel = vd * 2 * Math.PI * p.fb / (area * np / 1e4);  // m/s, becsült csúcs
     }
-    if (len <= 0) res.warn = 'w_port_short';
+    if (len <= 0) res.warn = 'A cső túl rövid lett: kisebb keresztmetszet vagy nagyobb láda kell.';
     return res;
   }
 
@@ -105,18 +105,18 @@
     var t = p.t || 18, n = p.n || 1;
     var gross = p.net + (p.disp || 0) * n + (p.portVol || 0) + (p.brace || 0);
     var hi = p.H - 2 * t, di = p.D - 2 * t;
-    if (!(hi > 0 && di > 0 && gross > 0)) return { err: 'e_dims' };
+    if (!(hi > 0 && di > 0 && gross > 0)) return { err: 'Adj meg érvényes magasságot és mélységet.' };
     var wi = gross * 1e6 / (hi * di);
     var W = wi + 2 * t;
     var res = { gross: gross, W: W, wi: wi, hi: hi, di: di, t: t,
       ext: p.H * p.D * W / 1e6 };
     res.cut = [
-      { name: 'cut_fb', db: 2, a: W, b: p.H },
-      { name: 'cut_tb', db: 2, a: W, b: p.D - 2 * t },
-      { name: 'cut_sd', db: 2, a: p.D - 2 * t, b: p.H - 2 * t }
+      { name: 'Előlap és hátlap', db: 2, a: W, b: p.H },
+      { name: 'Teteje és alja', db: 2, a: W, b: p.D - 2 * t },
+      { name: 'Oldallapok', db: 2, a: p.D - 2 * t, b: p.H - 2 * t }
     ];
-    if (p.dblFront) res.cut.push({ name: 'cut_dbl', db: 1, a: W, b: p.H });
-    if (p.dblFront) res.note = 'n_dbl';
+    if (p.dblFront) res.cut.push({ name: 'Dupla előlap (rétegelt)', db: 1, a: W, b: p.H });
+    if (p.dblFront) res.note = 'A dupla előlap kifelé vastagít, a belső térfogatot nem változtatja.';
     return res;
   }
 
@@ -126,38 +126,42 @@
   // p: n (hangszóró db), coils (1|2), ohm (tekercsenként)
   function impedance(p) {
     var n = p.n, coils = p.coils, r = p.ohm, out = [];
-    if (!(n >= 1 && r > 0)) return { err: 'e_missing' };
+    if (!(n >= 1 && r > 0)) return { err: 'Hiányzó adat.' };
     var per = coils === 2
-      ? [{ z: 2 * r, how: 'ser' }, { z: r / 2, how: 'par' }]
+      ? [{ z: 2 * r, how: 'tekercsek sorosan' }, { z: r / 2, how: 'tekercsek párhuzamosan' }]
       : [{ z: r, how: '' }];
     per.forEach(function (pc) {
-      if (n === 1) { out.push({ z: pc.z, coil: pc.how, groups: 1, inGroup: 1 }); return; }
+      if (n === 1) { out.push({ z: pc.z, desc: coils === 2 ? 'A két tekercs ' + (pc.how.indexOf('soros') > -1 ? 'sorosan' : 'párhuzamosan') : 'Egyetlen tekercs', coil: pc.how, groups: 1, inGroup: 1 }); return; }
       // csoportok: g csoport, csoportonként k hangszóró sorosan, a csoportok párhuzamosan
       for (var g = 1; g <= n; g++) {
         if (n % g) continue;
         var k = n / g;
         var z = par(new Array(g).fill(ser(new Array(k).fill(pc.z))));
-        out.push({ z: z, coil: pc.how, groups: g, inGroup: k });
+        var d;
+        if (g === 1) d = 'Mind sorosan';
+        else if (k === 1) d = 'Mind párhuzamosan';
+        else d = g + ' csoport párhuzamosan, csoportonként ' + k + ' sorosan';
+        out.push({ z: z, desc: d, coil: pc.how, groups: g, inGroup: k });
       }
     });
     out.forEach(function (o) { o.z = round(o.z, 3); });
     out.sort(function (a, b) { return a.z - b.z; });
     // azonos ohm + leírás duplikátum szűrés
     var seen = {}, uniq = [];
-    out.forEach(function (o) { var key = o.z + '|' + o.groups + '|' + o.coil; if (!seen[key]) { seen[key] = 1; uniq.push(o); } });
+    out.forEach(function (o) { var key = o.z + '|' + o.desc + '|' + o.coil; if (!seen[key]) { seen[key] = 1; uniq.push(o); } });
     return { list: uniq, coilZ: per.map(function (x) { return x.z; }) };
   }
 
   /* ---------- ERŐSÍTŐ ILLESZTÉS ---------- */
   // p: ampRms (W, a végső terhelésen), spkRms (W/db), n
   function ampMatch(p) {
-    if (!(p.ampRms > 0 && p.spkRms > 0 && p.n >= 1)) return { err: 'e_missing' };
+    if (!(p.ampRms > 0 && p.spkRms > 0 && p.n >= 1)) return { err: 'Hiányzó adat.' };
     var tot = p.spkRms * p.n, ratio = p.ampRms / tot, per = p.ampRms / p.n, lvl, txt;
-    if (ratio < 0.5) { lvl = 'warn'; txt = 'am_low'; }
-    else if (ratio < 0.75) { lvl = 'ok2'; txt = 'am_edge'; }
-    else if (ratio <= 1.5) { lvl = 'ok'; txt = 'am_good'; }
-    else if (ratio <= 2) { lvl = 'ok2'; txt = 'am_plenty'; }
-    else { lvl = 'warn'; txt = 'am_over'; }
+    if (ratio < 0.5) { lvl = 'warn'; txt = 'Kevés teljesítmény. Nagy hangerőn az erősítő hamar torzít (klippel), ez a hangszórót is veszélyezteti.'; }
+    else if (ratio < 0.75) { lvl = 'ok2'; txt = 'Használható, de az erősítő a határán fog járni. Óvatosan a gainnel.'; }
+    else if (ratio <= 1.5) { lvl = 'ok'; txt = 'Jó párosítás. Van tartalék, és a hangszóró sem kap túl sokat.'; }
+    else if (ratio <= 2) { lvl = 'ok2'; txt = 'Bőven van teljesítmény. Akkor rendben van, ha a gaint pontosan állítod be.'; }
+    else { lvl = 'warn'; txt = 'Túl erős az erősítő. Rossz gain-állásnál könnyen leég a tekercs.'; }
     return { tot: tot, ratio: ratio, per: per, lvl: lvl, txt: txt };
   }
 
@@ -170,7 +174,7 @@
   var FUSES = [20, 25, 30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 250, 300, 400];
   // p: watt (összes RMS kimenet), eff (0-1), volt, len (m, tápkábel), gnd (m, testkábel), mat 'cu'|'cca', drop (V megengedett)
   function powerWire(p) {
-    if (!(p.watt > 0 && p.eff > 0 && p.len > 0)) return { err: 'e_missing' };
+    if (!(p.watt > 0 && p.eff > 0 && p.len > 0)) return { err: 'Hiányzó adat.' };
     var v = p.volt || 13.8, I = p.watt / (p.eff * v);
     var rho = RHO[p.mat] || RHO.cu, ltot = p.len + (p.gnd || 0.5), drop = p.drop || 0.5;
     var aMin = I * rho * ltot / drop;
@@ -209,21 +213,21 @@
   }
   // p: f (Hz), r (Ω), type '1'|'bw2'|'lr2'
   function crossover(p) {
-    if (!(p.f > 0 && p.r > 0)) return { err: 'e_missing' };
+    if (!(p.f > 0 && p.r > 0)) return { err: 'Hiányzó adat.' };
     var w = 2 * Math.PI * p.f, C, L;
     if (p.type === '1') { C = 1 / (w * p.r); L = p.r / w; }
     else if (p.type === 'lr2') { C = 1 / (2 * w * p.r); L = 2 * p.r / w; }
     else { C = 1 / (Math.SQRT2 * w * p.r); L = Math.SQRT2 * p.r / w; }
     var cuF = C * 1e6, lmH = L * 1e3;
     return { C: cuF, L: lmH, Ce12: nearestE12(cuF), order: p.type === '1' ? 1 : 2,
-      slope: p.type === '1' ? 6 : 12, polarity: p.type === 'lr2' ? 'xo_pol_lr2' : (p.type === 'bw2' ? 'xo_pol_bw2' : '') };
+      slope: p.type === '1' ? 6 : 12, polarity: p.type === 'lr2' ? 'A magassugárzót fordított polaritással kösd be (LR2-nél ez a szokásos).' : (p.type === 'bw2' ? 'BW2-nél a magassugárzót általában fordított polaritással kötik, hallgasd meg mindkét módon.' : '') };
   }
 
   /* ---------- DSP KÉSLELTETÉS ---------- */
   // p: list [{name, cm}], fsr (mintavétel Hz)
   function timeAlign(p) {
     var arr = p.list.filter(function (x) { return x.cm > 0; });
-    if (!arr.length) return { err: 'e_dist' };
+    if (!arr.length) return { err: 'Adj meg legalább egy távolságot.' };
     var max = Math.max.apply(null, arr.map(function (x) { return x.cm; }));
     return { max: max, list: arr.map(function (x) {
       var dcm = max - x.cm, ms = dcm / 100 / C_SOUND * 1000;
@@ -234,7 +238,7 @@
   /* ---------- GAIN BEÁLLÍTÁS ---------- */
   // p: watt (W, csatornánként/terhelésen), ohm
   function gain(p) {
-    if (!(p.watt > 0 && p.ohm > 0)) return { err: 'e_missing' };
+    if (!(p.watt > 0 && p.ohm > 0)) return { err: 'Hiányzó adat.' };
     var v = Math.sqrt(p.watt * p.ohm);
     return { v: v, v80: Math.sqrt(p.watt * 0.8 * p.ohm) };
   }
