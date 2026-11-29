@@ -136,3 +136,142 @@ table.t tr.clk{cursor:pointer}
 .lang-menu button b{width:26px;color:var(--mu);font-size:12.5px}
 .lang-menu button.on{background:var(--ac2);color:var(--ac)}.lang-menu button.on b{color:var(--ac)}
 @media(max-width:340px){.today{display:none}}
+
+/* =====================================================================
+   HIFI SKIN (0.4) – karbon / szálcsiszolt alu, borostyán LED, 3D
+   ===================================================================== */
+:root{
+  --bg:#c9cdd3;--card:#eef0f3;--card2:#e2e5ea;--line:#c3c8cf;--tx:#15181d;--mu:#5b6472;
+  --ac:#d27a00;--ac2:#ffe9c4;--acTx:#231400;
+  --grid:#cfd4db;--curve:#d27a00;--curve2:#6b7686;
+  --lcd:#120d04;--lcd2:#1d1505;--lcdTx:#ffb43a;--lcdGlow:rgba(255,170,40,.55);
+  --bevelHi:rgba(255,255,255,.85);--bevelLo:rgba(0,0,0,.18);
+  --shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 22px -10px rgba(20,25,35,.45),0 2px 4px rgba(20,25,35,.18);
+  --well:inset 0 2px 5px rgba(0,0,0,.18),inset 0 -1px 0 rgba(255,255,255,.6);
+}
+html[data-theme="dark"]{
+  --bg:#0b0c0f;--card:#16191e;--card2:#0f1115;--line:#2a2f37;--tx:#eceef2;--mu:#8f98a6;
+  --ac:#ffa726;--ac2:#2a1e0a;--acTx:#1c1000;
+  --grid:#232831;--curve:#ffa726;--curve2:#77829a;
+  --bevelHi:rgba(255,255,255,.07);--bevelLo:rgba(0,0,0,.6);
+  --shadow:0 1px 0 rgba(255,255,255,.06) inset,0 14px 28px -12px rgba(0,0,0,.9),0 3px 6px rgba(0,0,0,.55);
+  --well:inset 0 2px 6px rgba(0,0,0,.75),inset 0 -1px 0 rgba(255,255,255,.04);
+}
+html,body{background:var(--bg)}
+/* háttér: sötétben karbonszövet borostyán fénnyel, világosban szálcsiszolt alumínium */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(120% 60% at 50% -10%,rgba(255,255,255,.55),transparent 60%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 1px,rgba(0,0,0,.025) 1px 2px,transparent 2px 3px),
+    linear-gradient(180deg,#d8dbe0,#b9bec6)}
+html[data-theme="dark"] body::before{
+  background:
+    radial-gradient(90% 55% at 50% -5%,rgba(255,150,20,.20),transparent 62%),
+    radial-gradient(70% 45% at 100% 110%,rgba(255,120,0,.10),transparent 60%),
+    radial-gradient(140% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%),
+    linear-gradient(27deg,#141519 5px,transparent 5px) 0 5px,
+    linear-gradient(207deg,#141519 5px,transparent 5px) 10px 0,
+    linear-gradient(27deg,#1d1f24 5px,transparent 5px) 0 10px,
+    linear-gradient(207deg,#1d1f24 5px,transparent 5px) 10px 5px,
+    linear-gradient(90deg,#17191d 10px,transparent 10px),
+    linear-gradient(#18191e 25%,#15161a 25%,#15161a 50%,transparent 50%,transparent 75%,#1f2126 75%,#1f2126);
+  background-color:#121317;
+  background-size:100% 100%,100% 100%,100% 100%,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px}
+
+/* fejléc: fejegység-kijelző hatás */
+#top{background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(225,228,233,.85));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(0,0,0,.12);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 6px 16px -8px rgba(0,0,0,.35)}
+html[data-theme="dark"] #top{background:linear-gradient(180deg,rgba(28,31,37,.92),rgba(14,16,20,.92));border-bottom:1px solid #000;
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 1px 0 rgba(255,167,38,.35),0 10px 24px -10px rgba(0,0,0,.9)}
+#title{letter-spacing:.3px}
+#title,.sp-name{font-weight:800}
+.icon-btn{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);box-shadow:var(--shadow);transition:transform .1s,box-shadow .1s}
+.icon-btn:active{transform:translateY(1px);box-shadow:var(--well)}
+.lang-btn{text-shadow:0 0 8px var(--lcdGlow)}
+
+/* kártyák: fém keret, emelt 3D */
+.card,.tool,.soon,.hero{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 40%),var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dark"] .soon,html[data-theme="dark"] .hero{
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 45%),rgba(20,23,28,.94);border-color:#262b33}
+.card h3{letter-spacing:.2px}
+.card h3::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--lcdGlow),0 0 2px var(--ac);flex:none}
+
+/* eszközcsempék: 3D döntés, LED-gomb ikon */
+.grid{perspective:900px}
+.tool{transform-style:preserve-3d;transition:transform .18s ease-out,box-shadow .18s;will-change:transform}
+.tool:active{transform:translateY(2px) scale(.98)}
+.tool .ti{background:radial-gradient(circle at 35% 30%,#ffd27a,#f59e0b 45%,#a85d00 100%);color:#2a1700;
+  box-shadow:0 0 14px rgba(255,160,30,.45),inset 0 1px 1px rgba(255,255,255,.7),inset 0 -2px 3px rgba(0,0,0,.35),0 3px 6px rgba(0,0,0,.35);transform:translateZ(22px)}
+.tool b,.tool span{transform:translateZ(12px)}
+.tool::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.14),transparent 55%);opacity:var(--glare,0);transition:opacity .2s}
+.soon{border-style:dashed}
+
+/* hero: 3D mélysugárzó */
+.hero{display:flex;align-items:center;gap:14px;border-radius:20px;padding:16px;margin-bottom:14px;overflow:hidden}
+.hero .htx{flex:1;min-width:0}
+.hero .htx b{display:block;font-size:22px;font-weight:800;letter-spacing:.3px}
+.hero .htx span{color:var(--mu);font-size:13.5px}
+.woofer{--s:112px;width:var(--s);height:var(--s);flex:none;border-radius:50%;position:relative;
+  background:radial-gradient(circle,#2a2d33 0 61%,#0c0d10 62% 66%,#3a3e46 67% 70%,#16181c 71% 100%);
+  box-shadow:0 0 0 4px #1c1e22,0 0 0 6px #555b65,0 0 0 8px #1a1c20,0 10px 22px rgba(0,0,0,.6),0 0 30px rgba(255,160,30,.18)}
+.woofer::before{content:"";position:absolute;inset:14%;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#4a4f58,#1d1f24 55%,#0d0e11 100%);box-shadow:inset 0 3px 6px rgba(255,255,255,.12),inset 0 -6px 10px rgba(0,0,0,.6)}
+.woofer::after{content:"";position:absolute;inset:36%;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffd27a,#f59e0b 45%,#8a4b00 100%);box-shadow:0 0 16px rgba(255,165,40,.6),inset 0 -3px 5px rgba(0,0,0,.4)}
+.woofer i{position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(255,167,38,.35);animation:wave 2.4s ease-out infinite;opacity:0}
+.woofer i:nth-child(2){animation-delay:1.2s}
+.woofer.thump{animation:thump 1.2s ease-in-out infinite}
+@keyframes thump{0%,100%{transform:scale(1)}8%{transform:scale(1.045)}16%{transform:scale(.99)}}
+@keyframes wave{0%{transform:scale(.85);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+.vu{display:flex;gap:3px;align-items:flex-end;height:20px;margin-top:8px}
+.vu u{width:5px;border-radius:2px;background:linear-gradient(0deg,#22c55e,#facc15 60%,#f97316);text-decoration:none;animation:vu 1s ease-in-out infinite alternate;box-shadow:0 0 6px rgba(250,204,21,.35)}
+@keyframes vu{0%{height:20%}100%{height:100%}}
+
+/* bemenetek: süllyesztett */
+.inp{background:var(--card2);box-shadow:var(--well);border-color:var(--line)}
+.inp:focus-within{border-color:var(--ac);box-shadow:var(--well),0 0 0 3px rgba(255,167,38,.18)}
+
+/* kapcsolók: megvilágított nyomógombok */
+.seg{background:var(--card2);box-shadow:var(--well)}
+.seg button{transition:transform .1s}
+.seg button.on,.btn.ac{background:linear-gradient(180deg,#ffc95a,#f59e0b 55%,#d97706);color:#241400;
+  box-shadow:0 0 14px rgba(255,160,30,.4),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.18),0 2px 0 #8a4b00;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+.seg button:active,.chip:active,.btn:active{transform:translateY(1px)}
+.chip{background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:0 1px 0 var(--bevelHi) inset,0 2px 3px var(--bevelLo)}
+.chip.on{background:linear-gradient(180deg,#ffd27a,#ffb02e);color:#241400;border-color:#d97706;box-shadow:0 0 10px rgba(255,160,30,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+.btn{background:linear-gradient(180deg,var(--card),var(--card2));box-shadow:0 1px 0 var(--bevelHi) inset,0 2px 3px var(--bevelLo)}
+
+/* eredmények: LCD kijelzők */
+.kv{background:var(--card2);box-shadow:var(--well)}
+.kv.big{background:linear-gradient(180deg,var(--lcd2),var(--lcd));border:1px solid #3a2908;
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.8),0 1px 0 var(--bevelHi)}
+.kv.big small{color:#b9893a}
+.kv.big b{color:var(--lcdTx);text-shadow:0 0 10px var(--lcdGlow),0 0 2px var(--lcdTx);font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.kv.big b i{color:#c48b2c}
+.bar{box-shadow:var(--well);background:var(--card2)}
+.bar i{background:linear-gradient(90deg,#22c55e,#facc15 55%,#f97316);box-shadow:0 0 10px rgba(250,204,21,.45)}
+.msg{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+table.t tr.sel td{background:var(--ac2)}
+
+/* grafikon LCD-n */
+#chart .chart{background:linear-gradient(180deg,#14110b,#0b0906);border-radius:12px;border:1px solid #2e230d;box-shadow:inset 0 2px 10px rgba(0,0,0,.85)}
+#chart .chart text{fill:#9a8460}
+#chart .chart line[stroke="var(--grid)"]{stroke:#2a241a}
+#chart .chart path[stroke="var(--curve)"]{stroke:#ffb43a;filter:drop-shadow(0 0 4px rgba(255,170,40,.7))}
+#chart .chart path[stroke="var(--curve2)"]{stroke:#8d8576}
+#chart .chart .ct{fill:#ffcf7a!important}
+#chart .chart rect{fill:#1b150a;stroke:#4a3712}
+
+/* alsó menü: kezelőpanel */
+#bnav{background:linear-gradient(180deg,rgba(236,238,241,.95),rgba(206,210,216,.97));border-top:1px solid rgba(0,0,0,.15);box-shadow:0 -6px 18px -8px rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-theme="dark"] #bnav{background:linear-gradient(180deg,rgba(26,29,34,.96),rgba(12,13,16,.98));border-top:1px solid #000;box-shadow:0 -1px 0 rgba(255,255,255,.04) inset,0 -10px 24px -10px rgba(0,0,0,.9)}
+#bnav button.on{text-shadow:0 0 10px var(--lcdGlow)}
+#bnav button.on .ni svg{filter:drop-shadow(0 0 6px var(--lcdGlow))}
+.bn-ind{background:var(--ac);box-shadow:0 0 10px var(--ac),0 0 2px var(--ac)}
+
+/* splash */
+#splash{background:radial-gradient(60% 45% at 50% 45%,rgba(255,150,20,.18),transparent 70%),#0b0c0f}
+.sp-logo{animation:thump 1.2s ease-in-out infinite}
+.sp-name{letter-spacing:1px;text-shadow:0 0 18px rgba(255,170,40,.45)}
+
+@media (prefers-reduced-motion:reduce){.woofer.thump,.woofer i,.vu u,.sp-logo,.tool{animation:none!important;transition:none!important}}

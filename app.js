@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.3.1';
+  var APP_VERSION = '0.4';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -417,9 +417,9 @@
 
   function viewTools() {
     curId = null; setHeader('Tunify', T('app_sub'), false);
-    mount('<p class="hello">' + T('hello') + '</p><div class="grid">' +
+    mount('<div class="hero"><div class="htx"><b>Tunify</b><span>' + T('hello') + '</span><div class="vu">' + [0, .35, .15, .5, .25, .6, .1, .45, .3, .55].map(function (d) { return '<u style="animation-delay:-' + d + 's;animation-duration:' + (0.55 + d) + 's"></u>'; }).join('') + '</div></div><div class="woofer thump"><i></i><i></i></div></div><div class="grid">' +
       Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '"><span class="ti">' + ic(c.ic) + '</span><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></button>'; }).join('') +
-      '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · ' + T('credit') + '</div>');
+      '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
   }
   function viewCalc(id) {
     curId = id; var c = CALCS[id];
@@ -436,7 +436,7 @@
     mount('<div class="card"><h3>' + T('set_look') + '</h3><div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>' + T('light') + '</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>' + T('dark') + '</button></div></div>' +
       '<div class="card"><h3>' + T('set_data') + '</h3><p class="intro" style="margin:0 0 10px">' + T('set_data_txt') + '</p><button class="btn" data-act="reset"><span style="display:inline-block;width:16px;vertical-align:-3px">' + ic('trash') + '</span> ' + T('btn_reset') + '</button></div>' +
       '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0">' + T('about_txt') + '</p></div>' +
-      '<div class="ver">Tunify ' + APP_VERSION + '<br>' + T('credit') + '</div>');
+      '<div class="ver">Tunify ' + APP_VERSION + '<br>Powered by Claude</div>');
   }
   function go(t) {
     tab = t;
@@ -517,6 +517,20 @@
     if (t.dataset.k) $$('[data-seg="' + t.dataset.k + '"] [data-v]').forEach(function (b) { b.classList.toggle('on', num(b.dataset.v) === num(t.value)); });
     CALCS[curId].out(cur());
   });
+  // 3D döntés az eszközcsempéken (egér és ujj)
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tilt(e) {
+    if (reduce) return;
+    var el = e.target.closest && e.target.closest('.tool'); if (!el) return;
+    var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    el.style.transform = 'rotateX(' + ((0.5 - y) * 14).toFixed(1) + 'deg) rotateY(' + ((x - 0.5) * 16).toFixed(1) + 'deg) translateZ(6px)';
+    el.style.setProperty('--mx', (x * 100) + '%'); el.style.setProperty('--my', (y * 100) + '%'); el.style.setProperty('--glare', '1');
+  }
+  function untilt(e) { var el = e.target.closest && e.target.closest('.tool'); if (el) { el.style.transform = ''; el.style.setProperty('--glare', '0'); } }
+  document.addEventListener('pointermove', tilt);
+  document.addEventListener('pointerdown', tilt);
+  document.addEventListener('pointerout', untilt);
+  document.addEventListener('pointerup', function (e) { setTimeout(function () { untilt(e); }, 120); });
   window.addEventListener('popstate', function () { if (curId) go(tab); });
 
   /* ---------- indulás ---------- */

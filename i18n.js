@@ -1,7 +1,7 @@
 /* Tunify – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
 window.HI18N = {
 hu: {
-  _loc: 'hu-HU', _name: 'Magyar', credit: 'Készült a Claude segítségével',
+  _loc: 'hu-HU', _name: 'Magyar',
   app_sub: 'autóhifi tervező', nav_tools: 'Eszközök', nav_help: 'Fogalmak', nav_set: 'Beállítások',
   hello: 'Válassz egy eszközt. Minden kalkulátor megjegyzi, amit utoljára beírtál.',
   soon: '<b>Hamarosan: projekt mód.</b> Egy autóhoz összeállíthatod az egész rendszert: fejegység, hangszórók, erősítő, láda, kábelezés, és a végén összesítő lap. Ezek a kalkulátorok lesznek az alapjai.',
@@ -121,7 +121,7 @@ hu: {
 },
 
 de: {
-  _loc: 'de-DE', _name: 'Deutsch', credit: 'Erstellt mit Unterstützung von Claude',
+  _loc: 'de-DE', _name: 'Deutsch',
   app_sub: 'Car-HiFi-Planer', nav_tools: 'Werkzeuge', nav_help: 'Begriffe', nav_set: 'Einstellungen',
   hello: 'Wähle ein Werkzeug. Jeder Rechner merkt sich deine letzten Eingaben.',
   soon: '<b>Demnächst: Projektmodus.</b> Du stellst für ein Auto die komplette Anlage zusammen – Radio, Lautsprecher, Verstärker, Gehäuse, Verkabelung – und bekommst am Ende eine Übersicht. Diese Rechner bilden die Grundlage dafür.',
@@ -233,7 +233,7 @@ de: {
 },
 
 en: {
-  _loc: 'en-GB', _name: 'English', credit: 'Made with the help of Claude',
+  _loc: 'en-GB', _name: 'English',
   app_sub: 'car audio designer', nav_tools: 'Tools', nav_help: 'Glossary', nav_set: 'Settings',
   hello: 'Pick a tool. Every calculator remembers what you last entered.',
   soon: '<b>Coming soon: project mode.</b> Put together a whole system for one car – head unit, speakers, amplifier, enclosure, wiring – with a summary sheet at the end. These calculators will be its building blocks.',
