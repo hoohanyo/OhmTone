@@ -353,3 +353,8 @@ html{background:#08090b}html:not([data-theme="dark"]){background:#c9cdd3}body{ba
 .sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:9px;font-size:15px;cursor:pointer;color:var(--tx)}
 .sugg button:active,.sugg button:hover{background:var(--ac2);color:var(--ac)}
 .car.edit{overflow:visible}
+
+.note{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card);border:1px dashed var(--line);font-size:13px;color:var(--tx);white-space:pre-wrap}
+.inp textarea{flex:1;min-width:0;border:0;background:none;color:var(--tx);font:inherit;font-size:15px;padding:10px;outline:none;resize:vertical}
+.filters{margin-bottom:6px}.filters .fld{min-width:0}
+.inp select:disabled{opacity:.45}

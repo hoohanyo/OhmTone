@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.9.1';
+  var APP_VERSION = '0.9.2';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -605,7 +605,7 @@
     return '<div class="fld"><label>' + label + '</label><div class="inp"><select data-g="' + k + '">' + o + '</select></div></div>';
   }
   var TAGS = ['fit_direct', 'needs_adapter', 'needs_spacer', 'window_hit', 'rattle', 'deaden', 'hu_enough', 'needs_amp', 'tweeter_apillar', 'easy', 'hard', 'fast_rings', 'foam_strip'];
-  var G = { edit: null, q: '', exp: null, busy: false, msg: null };
+  var G = { edit: null, q: '', exp: null, busy: false, msg: null, fMake: '', fModel: '', fYear: '' };
   function okName(s, min) { s = String(s || '').trim(); return s.length >= min && s.length <= 40 && /^[0-9A-Za-zÀ-ž .\-\/+()]*$/.test(s); }
   function carName(c) { return c.make + ' ' + c.model + ' (' + c.yFrom + (c.yTo && c.yTo != c.yFrom ? '–' + c.yTo : '') + ')'; }
   function posTxt(c, f) { var sz = f ? c.front : c.rear, alt = f ? c.fAlt : c.rAlt, dp = f ? c.fDepth : c.rDepth, rg = f ? c.fRing : c.rRing; return '<b>' + sizeTxt(sz) + '</b>' + (dp ? ' · ' + dp + ' mm' : '') + (alt ? ' <span class="alt">(' + T('with_adapter') + ': <b>' + sizeTxt(alt) + '</b>' + (rg ? ', ' + T('ring_short') + ' ' + rg + ' mm' : '') + ')</span>' : ''); }
@@ -639,6 +639,21 @@
       .then(function () { G.busy = false; viewGarage(true); });
   }
   function tagLbl(t) { return T('tag_' + t); }
+  function shareBody(car) { return { action: 'addCar', make: car.make, model: car.model, yFrom: car.yFrom, yTo: car.yTo, front: car.front, rear: car.rear, fDepth: car.fDepth, rDepth: car.rDepth, fAlt: car.fAlt || '-', rAlt: car.rAlt || '-', fRing: car.fRing, rRing: car.rRing }; }
+  // saját autó tapasztalata: az autót megosztja (ha már bent van, megerősítésnek számít), majd a kapott azonosítóhoz küldi a tapasztalatot
+  function sendOwnExp(ex) {
+    var car = (S.cars || []).filter(function (c) { return c.id === ex.own; })[0]; if (!car) return;
+    G.busy = true; viewGarage(true);
+    api('POST', shareBody(car)).then(function (d) {
+      if (!(d && d.ok)) throw d || {};
+      car.remoteId = d.id; save();
+      return api('POST', { action: 'addExp', carId: d.id, stars: ex.stars, tags: ex.tags, pos: ex.pos });
+    }).then(function (d) {
+      if (d && d.ok) { G.msg = ['ok', T('c_own_exp_ok')]; S.comm = null; G.busy = false; loadComm(true); }
+      else throw d || {};
+    }).catch(function (d) { var ek = 'c_err_' + ((d && d.err) || 'x'); G.msg = ['err', d && d.err ? T(ek in L.hu ? ek : 'c_err_x') : T('c_offline')]; })
+      .then(function () { G.busy = false; viewGarage(true); });
+  }
 
   function viewGarage(keep) {
     curId = null; setHeader(T('nav_garage'), T('garage_sub'), false);
@@ -650,10 +665,12 @@
       var on = c.id === S.activeCar;
       h += '<div class="car' + (on ? ' on' : '') + '"><div class="car-t"><b>' + esc(carName(c)) + '</b>' + (on ? '<span class="tag">' + T('active') + '</span>' : '') + '</div>' +
         '<div class="car-s">' + T('sh_front') + ': ' + posTxt(c, true) + '<br>' + T('sh_rear') + ': ' + posTxt(c, false) + (c.huW ? ' &nbsp;|&nbsp; ' + T('src_hu') + ': ' + c.huW + ' W' : '') + '</div>' +
+        (c.note ? '<div class="note">' + esc(c.note) + '</div>' : '') +
         '<div class="row mt">' + (on ? '' : '<button class="btn sm" data-gact="act" data-id="' + c.id + '">' + T('make_active') + '</button>') +
         '<button class="btn sm" data-gact="edit" data-id="' + c.id + '">' + T('edit') + '</button>' +
-        (CFG.api ? '<button class="btn sm" data-gact="share" data-id="' + c.id + '">' + T('share') + '</button>' : '') +
-        '<button class="btn sm" data-gact="del" data-id="' + c.id + '">' + T('delete') + '</button></div></div>';
+        (CFG.api ? '<button class="btn sm" data-gact="share" data-id="' + c.id + '">' + T('share') + '</button><button class="btn sm" data-gact="ownexp" data-id="' + c.id + '">' + T('experience') + '</button>' : '') +
+        '<button class="btn sm" data-gact="del" data-id="' + c.id + '">' + T('delete') + '</button></div>' +
+        (G.exp && G.exp.own === c.id ? expForm() : '') + '</div>';
     });
     if (G.edit) {
       h += '<div class="car edit"><div class="fields">' +
@@ -664,6 +681,7 @@
         GS('rear', T('f_rear')) + GF('rDepth', T('f_rdepth'), 'mm', { ph: T('ph_opt') }) +
         GS('rAlt', T('f_ralt')) + GF('rRing', T('f_ring'), 'mm', { ph: T('ph_opt') }) +
         GF('huW', T('f_huw'), 'W', { ph: '18', wide: true }) +
+        '<div class="fld wide"><label>' + T('f_note') + '</label><div class="inp"><textarea data-g="note" rows="3" maxlength="500" placeholder="' + T('ph_note') + '">' + esc(G.edit.note || '') + '</textarea></div></div>' +
         '</div><div class="row mt"><button class="btn ac" data-gact="save">' + T('save') + '</button><button class="btn" data-gact="cancel">' + T('cancel') + '</button></div>' +
         (G.edit.err ? MSG('err', T(G.edit.err)) : '') + '<div class="hint">' + T('car_hint') + '</div></div>';
     }
@@ -673,12 +691,33 @@
     if (G.msg) h += MSG(G.msg[0], G.msg[1]);
     if (!CFG.api) h += MSG('info', T('comm_off'));
     else {
-      h += '<div class="inp"><input data-gq="1" autocomplete="off" placeholder="' + T('search_ph') + '" value="' + esc(G.q) + '"></div>';
+      var all = (S.comm && S.comm.cars) || [], q = G.q.trim().toLowerCase();
+      var cnt = function (arr, f) { var o = {}; arr.forEach(function (c) { var k = f(c); o[k] = (o[k] || 0) + 1; }); return o; };
+      var byMake = cnt(all, function (c) { return c.make; });
+      var inMake = G.fMake ? all.filter(function (c) { return c.make === G.fMake; }) : [];
+      var byModel = cnt(inMake, function (c) { return c.model; });
+      var inModel = G.fModel ? inMake.filter(function (c) { return c.model === G.fModel; }) : [];
+      var yMin = 9999, yMax = 0; inModel.forEach(function (c) { yMin = Math.min(yMin, +c.yFrom); yMax = Math.max(yMax, +(c.yTo || c.yFrom)); });
+      var sel = function (k, ph, opts, cur, dis) { return '<div class="fld"><div class="inp"><select data-gf="' + k + '"' + (dis ? ' disabled' : '') + '><option value="">' + ph + '</option>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div></div>'; };
+      var srt = function (o) { return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }); };
+      var years = []; if (inModel.length) for (var yy = yMax; yy >= yMin; yy--) years.push([yy, String(yy)]);
+      var ac = activeCar();
+      h += '<div class="filters"><div class="fields f3">' +
+        sel('fMake', T('all_makes'), srt(byMake).map(function (k) { return [k, k + ' (' + byMake[k] + ')']; }), G.fMake) +
+        sel('fModel', T('all_models'), srt(byModel).map(function (k) { return [k, k + ' (' + byModel[k] + ')']; }), G.fModel, !G.fMake) +
+        sel('fYear', T('all_years'), years, G.fYear, !G.fModel) + '</div>' +
+        '<div class="row mt">' + (ac ? '<button class="btn sm" data-gact="fmine">' + T('f_mine') + '</button>' : '') + ((G.fMake || q) ? '<button class="btn sm" data-gact="fclear">' + T('f_clear') + '</button>' : '') + '</div>' +
+        '<div class="inp mt"><input data-gq="1" autocomplete="off" placeholder="' + T('search_ph') + '" value="' + esc(G.q) + '"></div></div>';
       if (G.busy && !S.comm) h += MSG('info', T('loading'));
-      var list = (S.comm && S.comm.cars) || [], q = G.q.trim().toLowerCase();
-      if (q) list = list.filter(function (c) { return (c.make + ' ' + c.model).toLowerCase().indexOf(q) > -1; });
-      list = list.slice().sort(function (a, b) { return (b.confirms + b.exps) - (a.confirms + a.exps); }).slice(0, 40);
-      if (S.comm && !list.length) h += MSG('info', T(q ? 'no_match' : 'comm_empty'));
+      var list = all;
+      if (G.fMake) list = inMake;
+      if (G.fModel) list = inModel;
+      if (G.fYear) list = list.filter(function (c) { return +c.yFrom <= +G.fYear && +G.fYear <= +(c.yTo || c.yFrom); });
+      if (q) list = list.filter(function (c) { return (c.make + ' ' + c.model + ' ' + c.yFrom).toLowerCase().indexOf(q) > -1; });
+      var total = list.length, filtered = !!(G.fMake || q);
+      list = list.slice().sort(function (a, b) { return (b.confirms + b.exps) - (a.confirms + a.exps); }).slice(0, filtered ? 60 : 15);
+      if (S.comm && all.length) h += '<div class="hint">' + T(filtered ? 'n_found' : 'n_popular', { n: total, k: list.length }) + '</div>';
+      if (S.comm && !list.length) h += MSG('info', T(filtered ? 'no_match' : 'comm_empty'));
       list.forEach(function (c) {
         var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4);
         h += '<div class="car"><div class="car-t"><b>' + esc(carName(c)) + '</b><span class="tag">✓ ' + c.confirms + '</span></div>' +
@@ -686,7 +725,7 @@
           (c.exps ? '<div class="car-s">' + stars(c.stars) + ' <span>' + T('n_exps', { n: c.exps }) + '</span></div>' : '') +
           (tags.length ? '<div class="chips mt">' + tags.map(function (t) { return '<span class="chip sm">' + tagLbl(t) + ' · ' + c.tags[t] + '</span>'; }).join('') + '</div>' : '') +
           '<div class="row mt"><button class="btn sm" data-gact="take" data-id="' + c.id + '">' + T('take') + '</button><button class="btn sm" data-gact="confirm" data-id="' + c.id + '">' + T('confirm') + '</button><button class="btn sm" data-gact="exp" data-id="' + c.id + '">' + T('experience') + '</button><button class="btn sm" data-gact="report" data-id="' + c.id + '">' + T('report') + '</button></div>' +
-          (G.exp && G.exp.id === c.id ? expForm() : '') + '</div>';
+          (G.exp && !G.exp.own && G.exp.id === c.id ? expForm() : '') + '</div>';
       });
       h += '<div class="hint">' + T('comm_rules') + '</div>';
     }
@@ -711,7 +750,7 @@
     if ((e.front || '-') === '-' && (e.rear || '-') === '-') { e.err = 'e_nosize'; return false; }
     var dep = function (v) { var n = parseInt(v, 10); return n >= 20 && n <= 200 ? n : ''; };
     var ring = function (v) { var n = parseInt(v, 10); return n >= 1 && n <= 60 ? n : ''; };
-    var c = { id: e.id || ('m' + Date.now().toString(36)), make: e.make.trim(), model: e.model.trim(), yFrom: yF, yTo: yT, front: e.front || '-', rear: e.rear || '-', fDepth: dep(e.fDepth), rDepth: dep(e.rDepth), fAlt: e.fAlt && e.fAlt !== '-' ? e.fAlt : '', rAlt: e.rAlt && e.rAlt !== '-' ? e.rAlt : '', fRing: ring(e.fRing), rRing: ring(e.rRing), huW: parseInt(e.huW, 10) > 0 ? parseInt(e.huW, 10) : '' };
+    var c = { id: e.id || ('m' + Date.now().toString(36)), make: e.make.trim(), model: e.model.trim(), yFrom: yF, yTo: yT, front: e.front || '-', rear: e.rear || '-', fDepth: dep(e.fDepth), rDepth: dep(e.rDepth), fAlt: e.fAlt && e.fAlt !== '-' ? e.fAlt : '', rAlt: e.rAlt && e.rAlt !== '-' ? e.rAlt : '', fRing: ring(e.fRing), rRing: ring(e.rRing), huW: parseInt(e.huW, 10) > 0 ? parseInt(e.huW, 10) : '', note: String(e.note || '').slice(0, 500), remoteId: e.remoteId || '' };
     S.cars = S.cars || [];
     var i = S.cars.map(function (x) { return x.id; }).indexOf(c.id);
     if (i > -1) S.cars[i] = c; else S.cars.push(c);
@@ -730,7 +769,7 @@
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       S.cars = S.cars.filter(function (c) { return c.id !== id; }); if (S.activeCar === id) S.activeCar = S.cars[0] ? S.cars[0].id : null; save();
     }
-    else if (a === 'share') { send({ action: 'addCar', make: car.make, model: car.model, yFrom: car.yFrom, yTo: car.yTo, front: car.front, rear: car.rear, fDepth: car.fDepth, rDepth: car.rDepth, fAlt: car.fAlt || '-', rAlt: car.rAlt || '-', fRing: car.fRing, rRing: car.rRing }, 'c_shared'); return; }
+    else if (a === 'share') { send(shareBody(car), 'c_shared'); return; }
     else if (a === 'take') {
       S.cars = S.cars || []; var nc = { id: 'm' + Date.now().toString(36), make: comm.make, model: comm.model, yFrom: comm.yFrom, yTo: comm.yTo, front: comm.front, rear: comm.rear, fDepth: comm.fDepth || '', rDepth: comm.rDepth || '', fAlt: comm.fAlt || '', rAlt: comm.rAlt || '', fRing: comm.fRing || '', rRing: comm.rRing || '', huW: '' };
       S.cars.push(nc); S.activeCar = nc.id; save(); G.msg = ['ok', T('c_taken')];
@@ -740,13 +779,18 @@
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('report_sure'); t.classList.add('ac'); return; }
       send({ action: 'report', id: id, kind: 'car' }, 'c_reported'); return;
     }
+    else if (a === 'ownexp') G.exp = G.exp && G.exp.own === id ? null : { own: id, pos: 'front', stars: 0, tags: [] };
     else if (a === 'exp') G.exp = G.exp && G.exp.id === id ? null : { id: id, pos: 'front', stars: 0, tags: [] };
     else if (a === 'cancelexp') G.exp = null;
     else if (a === 'sendexp') {
       if (!G.exp.stars) { G.msg = ['err', T('e_stars')]; viewGarage(true); return; }
-      var ex = G.exp; G.exp = null; send({ action: 'addExp', carId: ex.id, stars: ex.stars, tags: ex.tags, pos: ex.pos }, 'c_exp_ok'); return;
+      var ex = G.exp; G.exp = null;
+      if (ex.own) { sendOwnExp(ex); return; }
+      send({ action: 'addExp', carId: ex.id, stars: ex.stars, tags: ex.tags, pos: ex.pos }, 'c_exp_ok'); return;
     }
     else if (a === 'reload') { S.comm = null; loadComm(true); }
+    else if (a === 'fclear') { G.fMake = G.fModel = G.fYear = G.q = ''; }
+    else if (a === 'fmine') { var mc = activeCar(); if (mc) { G.fMake = mc.make; G.fModel = mc.model; G.fYear = String(mc.yFrom); G.q = ''; } }
     viewGarage(true);
   }
 
@@ -882,7 +926,7 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
-  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
   document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.combo && G.edit) comboShow(e.target.dataset.combo, !e.target.value); });
   document.addEventListener('input', function (e) {
     var t = e.target;
