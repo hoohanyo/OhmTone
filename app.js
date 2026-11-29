@@ -1,7 +1,7 @@
 /* Hangtér – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.1';
+  var APP_VERSION = '0.2';
   var KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -24,91 +24,114 @@
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
 
+  /* ---------- nyelv ---------- */
+  var L = window.HI18N, LANGS = ['hu', 'de', 'en'];
+  function T(k, p) {
+    var d = L[S.lang] || L.hu, v = d[k] !== undefined ? d[k] : (L.hu[k] !== undefined ? L.hu[k] : k);
+    if (p && typeof v === 'string') v = v.replace(/\{(\w+)\}/g, function (m, x) { return p[x] !== undefined ? p[x] : m; });
+    return v;
+  }
+  function dec() { return S.lang === 'en' ? '.' : ','; }
+
   /* ---------- állapot ---------- */
   var DEF = {
     box: { type: 'sealed', fs: '', qts: '', vas: '', sd: '', xmax: '', disp: '', n: '1', qtc: '0.8', sMode: 'qtc', vbS: '', vbV: '', fbV: '',
       shape: 'round', pd: '10', pw: '5', ph: '25', np: '1', cabin: 'none', H: '380', D: '400', t: '18', brace: '0', dbl: false },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
     amp: { ampRms: '', spkRms: '', n: '1' },
-    wire: { watt: '', cls: 'd', volt: '13.8', len: '5', gnd: '0,5', mat: 'cu' },
+    wire: { watt: '', cls: 'd', volt: '13.8', len: '5', gnd: '0.5', mat: 'cu' },
     xo: { f: '3500', r: '4', type: 'lr2' },
-    dsp: { fsr: '48000', rows: [['Bal első mélyközép', ''], ['Bal magassugárzó', ''], ['Jobb első mélyközép', ''], ['Jobb magassugárzó', ''], ['Bal hátsó', ''], ['Jobb hátsó', ''], ['Mélyláda', '']] },
+    dsp: { fsr: '48000', d: ['', '', '', '', '', '', ''] },
     gain: { watt: '', ohm: '4' }
   };
   var S;
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function detectLang() {
+    var l = (navigator.languages && navigator.languages[0]) || navigator.language || 'hu';
+    l = l.slice(0, 2).toLowerCase();
+    return LANGS.indexOf(l) > -1 ? l : 'en';
+  }
   function load() {
     var d = null;
     try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
-    S = { theme: (d && d.theme) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'), c: {} };
+    S = { theme: (d && d.theme) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
+      lang: (d && LANGS.indexOf(d.lang) > -1) ? d.lang : detectLang(), c: {} };
     Object.keys(DEF).forEach(function (k) { S.c[k] = Object.assign(clone(DEF[k]), d && d.c && d.c[k] ? d.c[k] : {}); });
+    // 0.1 → 0.2: a DSP sorai korábban [név, érték] párok voltak
+    var ds = S.c.dsp; if (ds.rows) { ds.d = ds.rows.map(function (r) { return r[1] || ''; }); delete ds.rows; }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* tárhely nem elérhető */ } }
 
   /* ---------- segédek ---------- */
   function num(v) { if (v === null || v === undefined) return NaN; var x = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return isFinite(x) ? x : NaN; }
-  function fmt(x, d) { if (x === null || x === undefined || !isFinite(x)) return '–'; return x.toLocaleString('hu-HU', { maximumFractionDigits: d === undefined ? 1 : d, minimumFractionDigits: 0 }); }
+  function fmt(x, d) { if (x === null || x === undefined || !isFinite(x)) return '–'; return x.toLocaleString(T('_loc'), { maximumFractionDigits: d === undefined ? 1 : d, minimumFractionDigits: 0 }); }
+  // egyszerű szám a mezőben: a tizedesjelet a nyelvhez igazítja
+  function showVal(v) { v = v === undefined || v === null ? '' : String(v); return /^-?\d+([.,]\d+)?$/.test(v) ? v.replace(/[.,]/, dec()) : v; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
 
   function F(k, label, unit, o) {
     o = o || {};
-    return '<div class="fld' + (o.wide ? ' wide' : '') + '"><label>' + label + '</label><div class="inp"><input data-k="' + k + '" inputmode="decimal" autocomplete="off" placeholder="' + (o.ph || '') + '" value="' + esc(cur()[k] === undefined ? '' : cur()[k]) + '">' + (unit ? '<span class="u">' + unit + '</span>' : '') + '</div></div>';
+    return '<div class="fld' + (o.wide ? ' wide' : '') + '"><label>' + label + '</label><div class="inp"><input data-k="' + k + '" inputmode="decimal" autocomplete="off" placeholder="' + (o.ph || '') + '" value="' + esc(showVal(cur()[k])) + '">' + (unit ? '<span class="u">' + unit + '</span>' : '') + '</div></div>';
   }
   function SEG(k, opts) {
     return '<div class="seg" data-seg="' + k + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '"' + (String(cur()[k]) === String(o[0]) ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
   }
-  function CHIPS(k, opts) {
-    return '<div class="chips" data-seg="' + k + '">' + opts.map(function (o) { return '<button class="chip' + (String(cur()[k]) === String(o[0]) ? ' on' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  function CHIPS(k, opts, byNum) {
+    return '<div class="chips" data-seg="' + k + '">' + opts.map(function (o) {
+      var on = byNum ? num(cur()[k]) === num(o[0]) : String(cur()[k]) === String(o[0]);
+      return '<button class="chip' + (on ? ' on' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
   }
   function KV(label, val, unit, big) { return '<div class="kv' + (big ? ' big' : '') + '"><small>' + label + '</small><b>' + val + (unit ? '<i>' + unit + '</i>' : '') + '</b></div>'; }
   function MSG(cls, t) { return '<div class="msg ' + cls + '">' + t + '</div>'; }
+  function CARDH(title, ex) { return '<h3>' + title + (ex ? '<span class="h-act"><button class="btn sm" data-act="example">' + T('ex') + '</button></span>' : '') + '</h3>'; }
+  function info(t) { return '<div class="card">' + MSG('info', t) + '</div>'; }
+  function errT(r) { return T(r.err, r.ep ? { qts: fmt(r.ep.qts, 2) } : null); }
+  function nums(arr) { return arr.map(function (v) { return [String(v), fmt(v, 2)]; }); }
 
   /* ---------- kalkulátorok ---------- */
   var curId = null;
   function cur() { return S.c[curId]; }
-
   var CALCS = {};
 
   /* ===== LÁDA ===== */
   CALCS.box = {
-    name: 'Mélyláda', ic: 'box', desc: 'Zárt vagy reflex, görbe, méretek, vágási lista',
-    example: { fs: '31', qts: '0,48', vas: '62', sd: '480', xmax: '14', disp: '3', n: '1', vbV: '55', fbV: '33', pd: '10' },
+    ic: 'box', example: { fs: 31, qts: 0.48, vas: 62, sd: 480, xmax: 14, disp: 3, n: 1, vbV: 55, fbV: 33, pd: 10 },
     form: function (s) {
-      var h = '<p class="intro">A hangszóró adatlapján megtalálod a Thiele–Small paramétereket (Fs, Qts, Vas). Ezekből számolom a ládát.</p>';
-      h += '<div class="card"><h3>Hangszóró<span class="h-act"><button class="btn sm" data-act="example">Példa</button></span></h3><div class="fields f3">' +
-        F('fs', 'Fs (rezonancia)', 'Hz') + F('qts', 'Qts', '') + F('vas', 'Vas', 'liter') +
-        F('sd', 'Sd (membránfelület)', 'cm²', { ph: 'nem kötelező' }) + F('xmax', 'Xmax', 'mm', { ph: 'nem kötelező' }) + F('disp', 'Kiszorítás', 'liter/db', { ph: 'pl. 2–4' }) +
-        '<div class="fld wide"><label>Hangszórók száma egy ládában</label>' + CHIPS('n', [['1', '1 db'], ['2', '2 db'], ['3', '3 db'], ['4', '4 db']]) + '</div></div></div>';
-      h += '<div class="card"><h3>Ládatípus</h3>' + SEG('type', [['sealed', 'Zárt'], ['vented', 'Reflex (bass-reflex)']]);
+      var h = '<p class="intro">' + T('box_intro') + '</p>';
+      h += '<div class="card">' + CARDH(T('box_spk'), true) + '<div class="fields f3">' +
+        F('fs', T('f_fs'), 'Hz') + F('qts', T('f_qts'), '') + F('vas', T('f_vas'), T('u_l')) +
+        F('sd', T('f_sd'), 'cm²', { ph: T('ph_opt') }) + F('xmax', T('f_xmax'), 'mm', { ph: T('ph_opt') }) + F('disp', T('f_disp'), T('u_lpc'), { ph: T('ph_disp') }) +
+        '<div class="fld wide"><label>' + T('f_n') + '</label>' + CHIPS('n', [1, 2, 3, 4].map(function (n) { return [String(n), T('pcs', { n: n })]; }), true) + '</div></div></div>';
+      h += '<div class="card"><h3>' + T('box_type') + '</h3>' + SEG('type', [['sealed', T('t_sealed')], ['vented', T('t_vented')]]);
       if (s.type === 'sealed') {
-        h += '<div class="mt">' + SEG('sMode', [['qtc', 'Cél hangzás (Qtc)'], ['vb', 'Saját térfogat']]) + '</div>';
-        if (s.sMode === 'qtc') h += '<div class="mt">' + CHIPS('qtc', [['0.707', '0,707 · legmélyebb, legpontosabb'], ['0.8', '0,8 · autóban ajánlott'], ['0.9', '0,9 · feszesebb, kisebb láda'], ['1.0', '1,0 · ütős, kicsi láda']]) + '</div>';
-        else h += '<div class="fields mt">' + F('vbS', 'Nettó belső térfogat', 'liter') + '</div>';
+        h += '<div class="mt">' + SEG('sMode', [['qtc', T('s_qtc')], ['vb', T('s_vb')]]) + '</div>';
+        if (s.sMode === 'qtc') h += '<div class="mt">' + CHIPS('qtc', [['0.707', fmt(0.707, 3) + ' · ' + T('qtc1')], ['0.8', fmt(0.8, 1) + ' · ' + T('qtc2')], ['0.9', fmt(0.9, 1) + ' · ' + T('qtc3')], ['1.0', fmt(1, 1) + (dec() === ',' ? ',0' : '.0') + ' · ' + T('qtc4')]], true) + '</div>';
+        else h += '<div class="fields mt">' + F('vbS', T('f_vbnet'), T('u_l')) + '</div>';
       } else {
-        h += '<div class="fields mt">' + F('vbV', 'Nettó belső térfogat', 'liter') + F('fbV', 'Hangolás (Fb)', 'Hz') + '</div>' +
-          '<div class="row mt">' + CHIPS('fbV', [['30', '30 Hz'], ['32', '32 Hz'], ['35', '35 Hz'], ['38', '38 Hz']]) + '<button class="btn sm" data-act="suggest">Elméleti javaslat</button></div>' +
-          '<div class="hint">Autóban a legtöbben 30–36 Hz-re hangolnak, és az elméletinél kisebb ládát építenek. Az utastér úgyis rásegít a mélyre.</div>' +
-          '<h3 class="mt">Reflexcső</h3>' + SEG('shape', [['round', 'Kerek cső'], ['slot', 'Résport (lapos)']]) +
-          '<div class="fields mt">' + (s.shape === 'round' ? F('pd', 'Belső átmérő', 'cm') : F('pw', 'Rés szélessége', 'cm') + F('ph', 'Rés magassága', 'cm')) +
-          '<div class="fld"><label>Csövek száma</label>' + CHIPS('np', [['1', '1'], ['2', '2'], ['3', '3']]) + '</div></div>';
+        h += '<div class="fields mt">' + F('vbV', T('f_vbnet'), T('u_l')) + F('fbV', T('f_fb'), 'Hz') + '</div>' +
+          '<div class="row mt">' + CHIPS('fbV', [['30', '30 Hz'], ['32', '32 Hz'], ['35', '35 Hz'], ['38', '38 Hz']], true) + '<button class="btn sm" data-act="suggest">' + T('btn_suggest') + '</button></div>' +
+          '<div class="hint">' + T('hint_tune') + '</div>' +
+          '<h3 class="mt">' + T('port_h') + '</h3>' + SEG('shape', [['round', T('sh_round')], ['slot', T('sh_slot')]]) +
+          '<div class="fields mt">' + (s.shape === 'round' ? F('pd', T('f_pd'), 'cm') : F('pw', T('f_pw'), 'cm') + F('ph', T('f_ph'), 'cm')) +
+          '<div class="fld"><label>' + T('f_np') + '</label>' + CHIPS('np', [['1', '1'], ['2', '2'], ['3', '3']], true) + '</div></div>';
       }
       h += '</div>';
-      h += '<div class="card"><h3>Frekvenciamenet</h3><div class="fld"><label>Utastér-erősítés</label>' +
-        CHIPS('cabin', [['none', 'Nélküle'], ['70', 'Kisautó'], ['55', 'Szedán, kombi'], ['45', 'SUV, kisbusz']]) + '</div><div id="chart"></div></div>';
+      h += '<div class="card"><h3>' + T('resp_h') + '</h3><div class="fld"><label>' + T('cabin_l') + '</label>' +
+        CHIPS('cabin', [['none', T('cab_none')], ['70', T('cab_small')], ['55', T('cab_sedan')], ['45', T('cab_suv')]]) + '</div><div id="chart"></div></div>';
       h += '<div id="out"></div>';
-      h += '<div class="card"><h3>A láda méretei</h3><p class="intro" style="margin:0 0 10px">Add meg a kívánt külső magasságot és mélységet. A szélességet a térfogatból számolom.</p><div class="fields f3">' +
-        F('H', 'Külső magasság', 'mm') + F('D', 'Külső mélység', 'mm') + F('brace', 'Merevítők térfogata', 'liter') +
-        '<div class="fld wide"><label>Lapvastagság (MDF)</label>' + CHIPS('t', [['16', '16 mm'], ['18', '18 mm'], ['19', '19 mm'], ['22', '22 mm']]) + '</div>' +
-        '<label class="chk wide fld" style="flex-direction:row"><input type="checkbox" data-k="dbl"' + (s.dbl ? ' checked' : '') + '> Dupla előlap (merevebb rögzítés a hangszórónak)</label></div><div id="dims"></div></div>';
+      h += '<div class="card"><h3>' + T('dims_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('dims_intro') + '</p><div class="fields f3">' +
+        F('H', T('f_H'), 'mm') + F('D', T('f_D'), 'mm') + F('brace', T('f_brace'), T('u_l')) +
+        '<div class="fld wide"><label>' + T('f_t') + '</label>' + CHIPS('t', [['16', '16 mm'], ['18', '18 mm'], ['19', '19 mm'], ['22', '22 mm']], true) + '</div>' +
+        '<label class="chk wide fld" style="flex-direction:row"><input type="checkbox" data-k="dbl"' + (s.dbl ? ' checked' : '') + '> ' + T('chk_dbl') + '</label></div><div id="dims"></div></div>';
       return h;
     },
     calc: function (s) {
       var d = { fs: num(s.fs), qts: num(s.qts), vas: num(s.vas), n: num(s.n) || 1 };
       var r = { d: d };
       if (s.type === 'sealed') {
-        r.main = s.sMode === 'qtc' ? C.sealed(Object.assign({ qtc: num(s.qtc) }, d)) : (num(s.vbS) > 0 && d.fs > 0 ? C.sealedFromVb(Object.assign({ vb: num(s.vbS) }, d)) : { err: 'Add meg a paramétereket és a térfogatot.' });
+        r.main = s.sMode === 'qtc' ? C.sealed(Object.assign({ qtc: num(s.qtc) }, d)) : (num(s.vbS) > 0 && d.fs > 0 ? C.sealedFromVb(Object.assign({ vb: num(s.vbS) }, d)) : { err: 'e_vbneed' });
         r.vb = r.main.vb;
       } else {
         r.main = C.vented(Object.assign({ vb: num(s.vbV), fb: num(s.fbV) }, d));
@@ -119,35 +142,31 @@
     },
     out: function (s) {
       var r = this.calc(s), h = '';
-      if (!(r.d.fs > 0 && r.d.qts > 0 && r.d.vas > 0)) {
-        $('#out').innerHTML = '<div class="card">' + MSG('info', 'Írd be az Fs, Qts és Vas értéket, vagy nyomd meg a <b>Példa</b> gombot.') + '</div>';
-        $('#chart').innerHTML = ''; $('#dims').innerHTML = ''; return;
-      }
-      if (r.main.err) { $('#out').innerHTML = '<div class="card">' + MSG('err', r.main.err) + '</div>'; $('#chart').innerHTML = ''; $('#dims').innerHTML = ''; return; }
+      if (!(r.d.fs > 0 && r.d.qts > 0 && r.d.vas > 0)) { $('#out').innerHTML = info(T('enter_ts')); $('#chart').innerHTML = ''; $('#dims').innerHTML = ''; return; }
+      if (r.main.err) { $('#out').innerHTML = '<div class="card">' + MSG('err', errT(r.main)) + '</div>'; $('#chart').innerHTML = ''; $('#dims').innerHTML = ''; return; }
       var ebp = r.d.fs / r.d.qts;
-      h += '<div class="card"><h3>Eredmény</h3><div class="res">';
+      h += '<div class="card"><h3>' + T('res_h') + '</h3><div class="res">';
       if (s.type === 'sealed') {
-        h += KV('Nettó belső térfogat', fmt(r.main.vb, 1), 'liter', true) + KV('Qtc', fmt(r.main.qtc, 2)) + KV('Rendszer-rezonancia (Fc)', fmt(r.main.fc, 1), 'Hz') + KV('−3 dB pont (F3)', fmt(r.main.f3, 1), 'Hz');
+        h += KV(T('r_vbnet'), fmt(r.main.vb, 1), T('u_l'), true) + KV('Qtc', fmt(r.main.qtc, 2)) + KV(T('r_fc'), fmt(r.main.fc, 1), 'Hz') + KV(T('r_f3'), fmt(r.main.f3, 1), 'Hz');
       } else {
-        h += KV('Nettó belső térfogat', fmt(r.vb, 1), 'liter', true) + KV('Hangolás (Fb)', fmt(num(s.fbV), 1), 'Hz') + KV('−3 dB pont (F3)', r.main.f3 ? fmt(r.main.f3, 1) : '–', 'Hz');
+        h += KV(T('r_vbnet'), fmt(r.vb, 1), T('u_l'), true) + KV(T('r_fb'), fmt(num(s.fbV), 1), 'Hz') + KV(T('r_f3'), r.main.f3 ? fmt(r.main.f3, 1) : '–', 'Hz');
         if (r.port && !r.port.err) {
-          h += KV('Cső hossza', fmt(r.port.len, 1), 'cm') + KV('Cső keresztmetszete', fmt(r.port.areaTot, 0), 'cm²') + KV('Cső térfogata', fmt(r.port.vol, 1), 'liter');
-          if (r.port.vel) h += KV('Becsült légsebesség', fmt(r.port.vel, 1), 'm/s');
+          h += KV(T('r_plen'), fmt(r.port.len, 1), 'cm') + KV(T('r_parea'), fmt(r.port.areaTot, 0), 'cm²') + KV(T('r_pvol'), fmt(r.port.vol, 1), T('u_l'));
+          if (r.port.vel) h += KV(T('r_vel'), fmt(r.port.vel, 1), 'm/s');
         }
       }
-      h += KV('EBP (Fs/Qts)', fmt(ebp, 0)) + '</div>';
-      if (ebp < 50) h += MSG('info', 'Az EBP 50 alatti, ez a hangszóró inkább <b>zárt</b> ládába való.');
-      else if (ebp > 100) h += MSG('info', 'Az EBP 100 fölötti, ez a hangszóró inkább <b>reflex</b> ládába való.');
-      else h += MSG('info', 'Az EBP 50 és 100 között van: zártban és reflexben is jól szólhat.');
-      if (s.type === 'sealed' && r.main.qtc > 1.1) h += MSG('warn', 'Ilyen magas Qtc mellett a mély dongóssá, kongóvá válik. Nagyobb ládát javaslok.');
-      if (s.type === 'sealed' && r.main.qtc < 0.6) h += MSG('warn', 'Ez a láda a hangszóróhoz képest nagyon nagy, a kúp alig kap légrugót. Figyelj az Xmax-ra.');
+      h += KV(T('r_ebp'), fmt(ebp, 0)) + '</div>';
+      h += MSG('info', T(ebp < 50 ? 'ebp_lo' : ebp > 100 ? 'ebp_hi' : 'ebp_mid'));
+      if (s.type === 'sealed' && r.main.qtc > 1.1) h += MSG('warn', T('w_qtc_hi'));
+      if (s.type === 'sealed' && r.main.qtc < 0.6) h += MSG('warn', T('w_qtc_lo'));
+      if (r.port && r.port.err) h += MSG('err', errT(r.port));
       if (r.port && !r.port.err) {
-        if (r.port.warn) h += MSG('err', r.port.warn);
-        if (r.port.areaTot < r.port.areaMin) h += MSG('warn', 'A cső keresztmetszete kicsi ehhez a ládához (legalább ' + fmt(r.port.areaMin, 0) + ' cm² ajánlott). Nagy hangerőnél fújni, süvíteni fog.');
-        if (r.port.vel > 25) h += MSG('err', 'Nagyon nagy a légsebesség a csőben, biztosan hallható zúgás lesz. Növeld a keresztmetszetet.');
-        else if (r.port.vel > 17) h += MSG('warn', 'A légsebesség 17 m/s fölött van, csúcsban lehet hallható fújás.');
+        if (r.port.warn) h += MSG('err', T(r.port.warn));
+        if (r.port.areaTot < r.port.areaMin) h += MSG('warn', T('w_port_area', { a: fmt(r.port.areaMin, 0) }));
+        if (r.port.vel > 25) h += MSG('err', T('e_vel_hi'));
+        else if (r.port.vel > 17) h += MSG('warn', T('w_vel'));
         var inner = Math.max(num(s.H), num(s.D)) / 10;
-        if (r.port.len > 0 && inner > 0 && r.port.len > inner - 2 * num(s.t) / 10 - 5) h += MSG('info', 'A cső nem fér el egyenesen a ládában. Hajlítsd meg (könyökkel), vagy használj L alakú résportot.');
+        if (r.port.len > 0 && inner > 0 && r.port.len > inner - 2 * num(s.t) / 10 - 5) h += MSG('info', T('i_port_bend'));
       }
       h += '</div>';
       $('#out').innerHTML = h;
@@ -158,14 +177,14 @@
       var d = r.d, vasT = d.vas * d.n, cab = s.cabin === 'none' ? 0 : num(s.cabin);
       var mainFn, otherFn = null, mainLbl, otherLbl;
       if (s.type === 'sealed') {
-        mainFn = function (f) { return C.sealedResp(r.main.fc, r.main.qtc, f); }; mainLbl = 'Zárt, ' + fmt(r.main.vb, 0) + ' L';
+        mainFn = function (f) { return C.sealedResp(r.main.fc, r.main.qtc, f); }; mainLbl = T('lg_sealed', { v: fmt(r.main.vb, 0) });
         var vs = num(s.vbV), fb = num(s.fbV);
-        if (vs > 0 && fb > 0) { otherFn = function (f) { return C.ventedResp(d.fs, d.qts, vasT, vs, fb, f); }; otherLbl = 'Reflex, ' + fmt(vs, 0) + ' L / ' + fmt(fb, 0) + ' Hz'; }
+        if (vs > 0 && fb > 0) { otherFn = function (f) { return C.ventedResp(d.fs, d.qts, vasT, vs, fb, f); }; otherLbl = T('lg_vented', { v: fmt(vs, 0), f: fmt(fb, 0) }); }
       } else {
         var vb = r.vb, fbb = num(s.fbV);
-        mainFn = function (f) { return C.ventedResp(d.fs, d.qts, vasT, vb, fbb, f); }; mainLbl = 'Reflex, ' + fmt(vb, 0) + ' L / ' + fmt(fbb, 0) + ' Hz';
+        mainFn = function (f) { return C.ventedResp(d.fs, d.qts, vasT, vb, fbb, f); }; mainLbl = T('lg_vented', { v: fmt(vb, 0), f: fmt(fbb, 0) });
         var sz = C.sealed(Object.assign({ qtc: 0.8 }, d));
-        if (!sz.err) { otherFn = function (f) { return C.sealedResp(sz.fc, sz.qtc, f); }; otherLbl = 'Zárt összevetésként, ' + fmt(sz.vb, 0) + ' L'; }
+        if (!sz.err) { otherFn = function (f) { return C.sealedResp(sz.fc, sz.qtc, f); }; otherLbl = T('lg_cmp', { v: fmt(sz.vb, 0) }); }
       }
       var cg = function (f) { return cab && f < cab ? Math.min(12 * Math.log(cab / f) / Math.LN2, 18) : 0; };
       drawChart($('#chart'), [
@@ -174,78 +193,83 @@
       ].filter(Boolean), cab);
     },
     dims: function (s, r) {
-      var el = $('#dims');
-      var net = r.vb;
+      var el = $('#dims'), net = r.vb;
       if (!(net > 0)) { el.innerHTML = ''; return; }
       var pv = r.port && !r.port.err ? r.port.vol : 0;
       var d = C.boxDims({ net: net, disp: num(s.disp) || 0, n: r.d.n, portVol: pv, brace: num(s.brace) || 0, t: num(s.t), H: num(s.H), D: num(s.D), dblFront: s.dbl });
-      if (d.err) { el.innerHTML = MSG('err', d.err); return; }
-      var h = '<div class="res mt">' + KV('Külső szélesség', fmt(d.W, 0), 'mm', true) + KV('Bruttó belső térfogat', fmt(d.gross, 1), 'liter') + KV('Külső méret', fmt(num(s.H), 0) + ' × ' + fmt(num(s.D), 0) + ' × ' + fmt(d.W, 0), 'mm') + '</div>';
-      if (d.wi < 2 * 10 * Math.sqrt((num(s.sd) || 0) / Math.PI) + 20 && num(s.sd) > 0) h += MSG('warn', 'A láda túl keskeny lesz a hangszóróhoz. Csökkentsd a magasságot vagy a mélységet.');
-      h += '<table class="t mt"><tr><th>Lap</th><th class="n">Db</th><th class="n">Méret (mm)</th></tr>' + d.cut.map(function (c) { return '<tr><td>' + c.name + '</td><td class="n">' + c.db + '</td><td class="n">' + fmt(c.a, 0) + ' × ' + fmt(c.b, 0) + '</td></tr>'; }).join('') + '</table>';
-      h += '<div class="hint">A vágási lista azt feltételezi, hogy az előlap és a hátlap takarja a többi lapot. ' + (d.note || '') + ' A hangszóró és a cső kiszorítását már beleszámoltam.</div>';
+      if (d.err) { el.innerHTML = MSG('err', T(d.err)); return; }
+      var h = '<div class="res mt">' + KV(T('r_W'), fmt(d.W, 0), 'mm', true) + KV(T('r_gross'), fmt(d.gross, 1), T('u_l')) + KV(T('r_ext'), fmt(num(s.H), 0) + ' × ' + fmt(num(s.D), 0) + ' × ' + fmt(d.W, 0), 'mm') + '</div>';
+      if (num(s.sd) > 0 && d.wi < 2 * 10 * Math.sqrt(num(s.sd) / Math.PI) + 20) h += MSG('warn', T('w_narrow'));
+      h += '<table class="t mt"><tr><th>' + T('th_panel') + '</th><th class="n">' + T('th_pcs') + '</th><th class="n">' + T('th_size') + '</th></tr>' + d.cut.map(function (c) { return '<tr><td>' + T(c.name) + '</td><td class="n">' + c.db + '</td><td class="n">' + fmt(c.a, 0) + ' × ' + fmt(c.b, 0) + '</td></tr>'; }).join('') + '</table>';
+      h += '<div class="hint">' + T('dims_hint', { n: d.note ? T(d.note) : '' }) + '</div>';
       el.innerHTML = h;
     }
   };
 
   function drawChart(el, series, cab) {
-    var W = Math.max(340, Math.min(640, Math.round(el.clientWidth || 640))), H = Math.round(W * 0.56), L = 36, R = 12, T = 14, B = 30;
+    var W = Math.max(340, Math.min(640, Math.round(el.clientWidth || 640))), H = Math.round(W * 0.56), L0 = 36, R = 12, Tp = 14, B = 30;
     var f0 = 10, f1 = 250, yMax = cab ? 18 : 6, yMin = -30;
-    var xs = function (f) { return L + (Math.log(f / f0) / Math.log(f1 / f0)) * (W - L - R); };
-    var ys = function (db) { return T + (yMax - Math.max(yMin, Math.min(yMax, db))) / (yMax - yMin) * (H - T - B); };
+    var xs = function (f) { return L0 + (Math.log(f / f0) / Math.log(f1 / f0)) * (W - L0 - R); };
+    var ys = function (db) { return Tp + (yMax - Math.max(yMin, Math.min(yMax, db))) / (yMax - yMin) * (H - Tp - B); };
     var g = '';
-    [10, 20, 30, 40, 50, 70, 100, 150, 200].forEach(function (f) { g += '<line x1="' + xs(f) + '" x2="' + xs(f) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--grid)"/><text x="' + xs(f) + '" y="' + (H - B + 16) + '" text-anchor="middle">' + f + '</text>'; });
-    for (var db = yMin; db <= yMax; db += 6) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(db) + '" y2="' + ys(db) + '" stroke="var(--grid)"' + (db === 0 ? ' stroke-width="1.6"' : '') + '/><text x="' + (L - 6) + '" y="' + (ys(db) + 4) + '" text-anchor="end">' + (db > 0 ? '+' : '') + db + '</text>';
-    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(-3) + '" y2="' + ys(-3) + '" stroke="var(--mu)" stroke-dasharray="3 4" opacity=".6"/>';
+    [10, 20, 30, 40, 50, 70, 100, 150, 200].forEach(function (f) { g += '<line x1="' + xs(f) + '" x2="' + xs(f) + '" y1="' + Tp + '" y2="' + (H - B) + '" stroke="var(--grid)"/><text x="' + xs(f) + '" y="' + (H - B + 16) + '" text-anchor="middle">' + f + '</text>'; });
+    for (var db = yMin; db <= yMax; db += 6) g += '<line x1="' + L0 + '" x2="' + (W - R) + '" y1="' + ys(db) + '" y2="' + ys(db) + '" stroke="var(--grid)"' + (db === 0 ? ' stroke-width="1.6"' : '') + '/><text x="' + (L0 - 6) + '" y="' + (ys(db) + 4) + '" text-anchor="end">' + (db > 0 ? '+' : db < 0 ? '−' : '') + Math.abs(db) + '</text>';
+    g += '<line x1="' + L0 + '" x2="' + (W - R) + '" y1="' + ys(-3) + '" y2="' + ys(-3) + '" stroke="var(--mu)" stroke-dasharray="3 4" opacity=".6"/>';
     var paths = series.map(function (s) {
       var d = '';
       for (var f = f0; f <= f1 * 1.001; f *= 1.03) d += (d ? 'L' : 'M') + xs(f).toFixed(1) + ',' + ys(s.fn(f)).toFixed(1);
       return '<path d="' + d + '" fill="none" stroke="' + (s.cls === 'm' ? 'var(--curve)' : 'var(--curve2)') + '" stroke-width="' + (s.cls === 'm' ? 2.6 : 1.8) + '"' + (s.cls === 'm' ? '' : ' stroke-dasharray="6 4"') + ' stroke-linejoin="round"/>';
     }).join('');
     var svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '">' + g + paths +
-      '<text x="' + (W - R) + '" y="' + (H - 2) + '" text-anchor="end">Hz</text><text x="4" y="' + (T + 4) + '">dB</text>' +
-      '<g class="cur" style="display:none"><line y1="' + T + '" y2="' + (H - B) + '" stroke="var(--tx)" stroke-width="1" opacity=".5"/><circle r="4" fill="var(--curve)"/><rect rx="6" height="22" fill="var(--card)" stroke="var(--line)"/><text class="ct" style="fill:var(--tx);font-size:12px"></text></g></svg>';
-    el.innerHTML = svg + '<div class="legend">' + series.map(function (s) { return '<span><i style="background:' + (s.cls === 'm' ? 'var(--curve)' : 'var(--curve2)') + '"></i>' + esc(s.lbl) + '</span>'; }).join('') + (cab ? '<span>utastér-erősítéssel együtt</span>' : '') + '</div><div class="hint">Érintsd meg vagy húzd végig az ujjad a görbén, és megmutatom az értéket.</div>';
+      '<text x="' + (W - R) + '" y="' + (H - 2) + '" text-anchor="end">Hz</text><text x="' + (L0 + 5) + '" y="' + (Tp + 11) + '">dB</text>' +
+      '<g class="cur" style="display:none"><line y1="' + Tp + '" y2="' + (H - B) + '" stroke="var(--tx)" stroke-width="1" opacity=".5"/><circle r="4" fill="var(--curve)"/><rect rx="6" height="22" fill="var(--card)" stroke="var(--line)"/><text class="ct" style="fill:var(--tx);font-size:12px"></text></g></svg>';
+    el.innerHTML = svg + '<div class="legend">' + series.map(function (s) { return '<span><i style="background:' + (s.cls === 'm' ? 'var(--curve)' : 'var(--curve2)') + '"></i>' + esc(s.lbl) + '</span>'; }).join('') + (cab ? '<span>' + T('lg_cabin') + '</span>' : '') + '</div><div class="hint">' + T('chart_hint') + '</div>';
     var svgEl = el.querySelector('svg'), curG = svgEl.querySelector('.cur'), main = series[series.length - 1];
     function show(ev) {
       var rc = svgEl.getBoundingClientRect(), x = (ev.clientX - rc.left) / rc.width * W;
-      if (x < L || x > W - R) { curG.style.display = 'none'; return; }
-      var f = f0 * Math.pow(f1 / f0, (x - L) / (W - L - R)), v = main.fn(f), y = ys(v);
+      if (x < L0 || x > W - R) { curG.style.display = 'none'; return; }
+      var f = f0 * Math.pow(f1 / f0, (x - L0) / (W - L0 - R)), v = main.fn(f), y = ys(v);
       curG.style.display = '';
       curG.querySelector('line').setAttribute('x1', x); curG.querySelector('line').setAttribute('x2', x);
       var c = curG.querySelector('circle'); c.setAttribute('cx', x); c.setAttribute('cy', y);
       var txt = fmt(f, 0) + ' Hz: ' + (v > 0 ? '+' : '') + fmt(v, 1) + ' dB', tw = txt.length * 6.6 + 14;
       var bx = x + 10 + tw > W - R ? x - 10 - tw : x + 10;
-      var rr = curG.querySelector('rect'); rr.setAttribute('x', bx); rr.setAttribute('y', T + 2); rr.setAttribute('width', tw);
-      var t = curG.querySelector('.ct'); t.setAttribute('x', bx + 7); t.setAttribute('y', T + 17); t.textContent = txt;
+      var rr = curG.querySelector('rect'); rr.setAttribute('x', bx); rr.setAttribute('y', Tp + 2); rr.setAttribute('width', tw);
+      var t = curG.querySelector('.ct'); t.setAttribute('x', bx + 7); t.setAttribute('y', Tp + 17); t.textContent = txt;
     }
     svgEl.addEventListener('pointerdown', show); svgEl.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'mouse') show(e); });
   }
 
   /* ===== IMPEDANCIA ===== */
+  function impDesc(o, n) {
+    if (n === 1) return o.coil ? T(o.coil === 'ser' ? 'two_ser' : 'two_par') : T('single_coil');
+    if (o.groups === 1) return T('all_ser');
+    if (o.inGroup === 1) return T('all_par');
+    return T('grp', { g: o.groups, k: o.inGroup });
+  }
   CALCS.imp = {
-    name: 'Impedancia', ic: 'ohm', desc: 'Soros, párhuzamos kötés, végső ohm, bekötési rajz',
+    ic: 'ohm',
     form: function () {
-      return '<p class="intro">Megmutatom, hogyan kötheted össze a hangszórókat (mélynyomókat), és mekkora terhelést lát majd az erősítő.</p>' +
+      return '<p class="intro">' + T('imp_intro') + '</p>' +
         '<div class="card"><div class="fields">' +
-        '<div class="fld wide"><label>Hangszórók száma</label>' + CHIPS('n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['6', '6'], ['8', '8']]) + '</div>' +
-        '<div class="fld wide"><label>Tekercs</label>' + SEG('coils', [['1', 'Egytekercses (SVC)'], ['2', 'Kéttekercses (DVC)']]) + '</div>' +
-        '<div class="fld wide"><label>Impedancia tekercsenként</label>' + CHIPS('ohm', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω'], ['8', '8 Ω']]) + '</div>' +
-        '<div class="fld wide"><label>Az erősítő ennyi ohmig stabil</label>' + CHIPS('min', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω']]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_nspk') + '</label>' + CHIPS('n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['6', '6'], ['8', '8']]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_coil') + '</label>' + SEG('coils', [['1', T('svc')], ['2', T('dvc')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_ohm') + '</label>' + CHIPS('ohm', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω'], ['8', '8 Ω']]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_min') + '</label>' + CHIPS('min', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω']]) + '</div>' +
         '</div></div><div id="out"></div>';
     },
     out: function (s) {
-      var r = C.impedance({ n: num(s.n), coils: num(s.coils), ohm: num(s.ohm) }), min = num(s.min);
-      if (r.err) { $('#out').innerHTML = MSG('err', r.err); return; }
+      var n = num(s.n), r = C.impedance({ n: n, coils: num(s.coils), ohm: num(s.ohm) }), min = num(s.min);
+      if (r.err) { $('#out').innerHTML = MSG('err', T(r.err)); return; }
       var list = r.list, sel = s.sel;
       if (!(sel >= 0 && sel < list.length)) { sel = -1; list.forEach(function (o, i) { if (sel < 0 && o.z >= min) sel = i; }); if (sel < 0) sel = list.length - 1; }
-      var h = '<div class="card"><h3>Lehetséges kötések</h3><table class="t"><tr><th>Kötés</th><th class="n">Végső terhelés</th></tr>' +
+      var h = '<div class="card"><h3>' + T('imp_list') + '</h3><table class="t"><tr><th>' + T('th_conn') + '</th><th class="n">' + T('th_load') + '</th></tr>' +
         list.map(function (o, i) {
           var ok = o.z >= min;
-          return '<tr class="clk' + (i === sel ? ' sel' : '') + (ok ? '' : ' dim') + '" data-sel="' + i + '"><td>' + o.desc + (o.coil ? '<br><small style="color:var(--mu)">hangszórón belül ' + o.coil + '</small>' : '') + '</td><td class="n"><b>' + fmt(o.z, 2) + ' Ω</b>' + (ok ? '<span class="tag">jó</span>' : '<span class="tag no">túl kevés</span>') + '</td></tr>';
-        }).join('') + '</table><div class="hint">Koppints egy sorra, és megmutatom a bekötési rajzot.</div></div>';
+          return '<tr class="clk' + (i === sel ? ' sel' : '') + (ok ? '' : ' dim') + '" data-sel="' + i + '"><td>' + impDesc(o, n) + (o.coil && n > 1 ? '<br><small style="color:var(--mu)">' + T(o.coil === 'ser' ? 'in_ser' : 'in_par') + '</small>' : '') + '</td><td class="n"><b>' + fmt(o.z, 2) + ' Ω</b>' + (ok ? '<span class="tag">' + T('ok') + '</span>' : '<span class="tag no">' + T('low') + '</span>') + '</td></tr>';
+        }).join('') + '</table><div class="hint">' + T('imp_tap') + '</div></div>';
       var o = list[sel];
-      h += '<div class="card"><h3>Bekötés: ' + fmt(o.z, 2) + ' Ω</h3>' + impDiag(o, num(s.n), num(s.coils), num(s.ohm)) + '</div>';
+      h += '<div class="card"><h3>' + T('imp_wire_h', { z: fmt(o.z, 2) + ' Ω' }) + '</h3>' + impDiag(o, n, num(s.coils), num(s.ohm)) + '</div>';
       $('#out').innerHTML = h;
     }
   };
@@ -254,186 +278,165 @@
     var xL = 30, xR = W - 20, svg = '<svg class="diag" viewBox="0 0 ' + W + ' ' + H + '">';
     svg += '<line class="wire" x1="' + xL + '" y1="18" x2="' + xL + '" y2="' + (18 + (g - 1) * rowH + bh / 2 + 12) + '" style="stroke:var(--er)"/><text x="' + (xL - 4) + '" y="12" style="fill:var(--er);font-weight:700">+</text>';
     svg += '<line class="wire" x1="' + xR + '" y1="18" x2="' + xR + '" y2="' + (18 + (g - 1) * rowH + bh / 2 + 12) + '"/><text x="' + (xR - 4) + '" y="12" style="font-weight:700">−</text>';
-    var cz = coils === 2 ? (o.coil.indexOf('soros') > -1 ? 2 * ohm : ohm / 2) : ohm;
+    var cz = coils === 2 ? (o.coil === 'ser' ? 2 * ohm : ohm / 2) : ohm;
     for (var gi = 0; gi < g; gi++) {
-      var y = 30 + gi * rowH, yc = y + bh / 2;
-      var x = xL + 22;
+      var y = 30 + gi * rowH, yc = y + bh / 2, x = xL + 22;
       svg += '<line class="wire" x1="' + xL + '" y1="' + yc + '" x2="' + x + '" y2="' + yc + '" style="stroke:var(--er)"/>';
       for (var ki = 0; ki < k; ki++) {
-        svg += '<rect class="spk" x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="10"/><text x="' + (x + bw / 2) + '" y="' + (yc - 3) + '" text-anchor="middle" style="font-weight:600">' + (gi * k + ki + 1) + '. hangszóró</text><text x="' + (x + bw / 2) + '" y="' + (yc + 13) + '" text-anchor="middle" style="fill:var(--mu)">' + fmt(cz, 2) + ' Ω</text>';
+        svg += '<rect class="spk" x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="10"/><text x="' + (x + bw / 2) + '" y="' + (yc - 3) + '" text-anchor="middle" style="font-weight:600">' + esc(T('spk_n', { n: gi * k + ki + 1 })) + '</text><text x="' + (x + bw / 2) + '" y="' + (yc + 13) + '" text-anchor="middle" style="fill:var(--mu)">' + fmt(cz, 2) + ' Ω</text>';
         svg += '<circle class="pos" cx="' + (x + 3) + '" cy="' + yc + '" r="3"/><circle class="neg" cx="' + (x + bw - 3) + '" cy="' + yc + '" r="3"/>';
-        var nx = x + bw + gap;
-        var end = ki === k - 1 ? xR : nx;
+        var nx = x + bw + gap, end = ki === k - 1 ? xR : nx;
         svg += '<line class="wire" x1="' + (x + bw) + '" y1="' + yc + '" x2="' + end + '" y2="' + yc + '"/>';
         x = nx;
       }
     }
     svg += '</svg>';
     var steps = [];
-    if (coils === 2) steps.push(o.coil.indexOf('soros') > -1 ? 'Minden hangszórón belül kösd sorba a két tekercset: az 1. tekercs mínuszát a 2. tekercs pluszára. A maradék plusz és mínusz lesz a hangszóró kivezetése (' + fmt(2 * ohm, 2) + ' Ω).' : 'Minden hangszórón belül kösd párhuzamosan a két tekercset: pluszt a pluszra, mínuszt a mínuszra (' + fmt(ohm / 2, 2) + ' Ω).');
+    if (coils === 2) steps.push(o.coil === 'ser' ? T('st_coil_ser', { z: fmt(2 * ohm, 2) + ' Ω' }) : T('st_coil_par', { z: fmt(ohm / 2, 2) + ' Ω' }));
     if (n > 1) {
-      if (k > 1) steps.push((g > 1 ? 'Csoportonként ' : '') + 'kösd sorba a hangszórókat: az egyik mínuszát a következő pluszára.');
-      if (g > 1) steps.push('A ' + (k > 1 ? 'csoportokat' : 'hangszórókat') + ' kösd párhuzamosan: minden plusz az erősítő pluszára, minden mínusz az erősítő mínuszára.');
+      if (k > 1) steps.push(T(g > 1 ? 'st_ser_grp' : 'st_ser'));
+      if (g > 1) steps.push(T(k > 1 ? 'st_par_grp' : 'st_par'));
     }
-    steps.push('Bekötés előtt multiméterrel mérd meg az egészet. Az egyenáramú ellenállás kicsit kevesebb a névlegesnél (4 Ω-on kb. 3,2–3,6 Ω).');
+    steps.push(T('st_measure'));
     return svg + '<ol class="steps mt">' + steps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>';
   }
 
   /* ===== ERŐSÍTŐ ===== */
   CALCS.amp = {
-    name: 'Erősítőillesztés', ic: 'amp', desc: 'Elég-e az erősítő a hangszóróknak (RMS)',
-    example: { ampRms: '1000', spkRms: '500', n: '2' },
+    ic: 'amp', example: { ampRms: 1000, spkRms: 500, n: 2 },
     form: function () {
-      return '<p class="intro">Mindig az RMS (folyamatos) teljesítményt nézd, ne a dobozon virító csúcsértéket. Az erősítő RMS-ét azon az ohmon add meg, amelyre bekötöd (lásd az Impedancia kalkulátort).</p>' +
-        '<div class="card"><h3>Adatok<span class="h-act"><button class="btn sm" data-act="example">Példa</button></span></h3><div class="fields">' +
-        F('ampRms', 'Erősítő RMS a végső terhelésen', 'W', { wide: true }) + F('spkRms', 'Hangszóró RMS', 'W/db') +
-        '<div class="fld"><label>Hangszórók száma</label>' + CHIPS('n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]) + '</div></div></div><div id="out"></div>';
+      return '<p class="intro">' + T('amp_intro') + '</p>' +
+        '<div class="card">' + CARDH(T('data_h'), true) + '<div class="fields">' +
+        F('ampRms', T('f_amprms'), 'W', { wide: true }) + F('spkRms', T('f_spkrms'), T('u_wpc')) +
+        '<div class="fld"><label>' + T('f_nspk') + '</label>' + CHIPS('n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], true) + '</div></div></div><div id="out"></div>';
     },
     out: function (s) {
       var r = C.ampMatch({ ampRms: num(s.ampRms), spkRms: num(s.spkRms), n: num(s.n) });
-      if (r.err) { $('#out').innerHTML = '<div class="card">' + MSG('info', 'Add meg az erősítő és a hangszóró RMS teljesítményét.') + '</div>'; return; }
+      if (r.err) { $('#out').innerHTML = info(T('amp_enter')); return; }
       var pct = Math.min(r.ratio / 2.5, 1) * 100;
-      $('#out').innerHTML = '<div class="card"><h3>Eredmény</h3><div class="res">' + KV('Arány', fmt(r.ratio * 100, 0), '%', true) + KV('Hangszórók összesen', fmt(r.tot, 0), 'W') + KV('Egy hangszóróra jut', fmt(r.per, 0), 'W') + '</div>' +
+      $('#out').innerHTML = '<div class="card"><h3>' + T('res_h') + '</h3><div class="res">' + KV(T('r_ratio'), fmt(r.ratio * 100, 0), '%', true) + KV(T('r_tot'), fmt(r.tot, 0), 'W') + KV(T('r_per'), fmt(r.per, 0), 'W') + '</div>' +
         '<div class="bar"><i style="width:' + pct + '%"></i><u style="left:30%"></u><u style="left:60%"></u></div><div class="row" style="justify-content:space-between;font-size:11.5px;color:var(--mu);margin-top:4px"><span>0%</span><span style="margin-left:22%">75%</span><span>150%</span><span>250%</span></div>' +
-        MSG(r.lvl === 'warn' ? 'warn' : 'ok', r.txt) + '<div class="hint">Jó tartomány: a hangszórók összes RMS-ének 75–150%-a.</div></div>';
+        MSG(r.lvl === 'warn' ? 'warn' : 'ok', T(r.txt)) + '<div class="hint">' + T('amp_hint') + '</div></div>';
     }
   };
 
   /* ===== TÁPKÁBEL ===== */
   CALCS.wire = {
-    name: 'Tápkábel, biztosíték', ic: 'cable', desc: 'Áramfelvétel, kábelkeresztmetszet, biztosíték',
-    example: { watt: '1500', len: '5', gnd: '0,5' },
+    ic: 'cable', example: { watt: 1500, len: 5, gnd: 0.5 },
     form: function () {
-      return '<p class="intro">Az erősítők összes RMS teljesítményéből kiszámolom az áramfelvételt, és ehhez választok kábelt meg biztosítékot.</p>' +
-        '<div class="card"><h3>Adatok<span class="h-act"><button class="btn sm" data-act="example">Példa</button></span></h3><div class="fields">' +
-        F('watt', 'Erősítők RMS teljesítménye összesen', 'W', { wide: true }) +
-        '<div class="fld wide"><label>Erősítő osztálya</label>' + SEG('cls', [['d', 'D osztály (~80%)'], ['ab', 'A/B osztály (~60%)']]) + '</div>' +
-        F('len', 'Tápkábel hossza (akkutól)', 'm') + F('gnd', 'Testkábel hossza', 'm') +
-        '<div class="fld wide"><label>Kábel anyaga</label>' + SEG('mat', [['cu', 'Tiszta réz (OFC)'], ['cca', 'Rezezett alumínium (CCA)']]) + '</div>' +
-        '<div class="fld wide"><label>Feszültség</label>' + SEG('volt', [['13.8', 'Járó motor (13,8 V)'], ['12.6', 'Álló motor (12,6 V)']]) + '</div>' +
+      return '<p class="intro">' + T('wire_intro') + '</p>' +
+        '<div class="card">' + CARDH(T('data_h'), true) + '<div class="fields">' +
+        F('watt', T('f_watt'), 'W', { wide: true }) +
+        '<div class="fld wide"><label>' + T('f_cls') + '</label>' + SEG('cls', [['d', T('cls_d')], ['ab', T('cls_ab')]]) + '</div>' +
+        F('len', T('f_len'), 'm') + F('gnd', T('f_gnd'), 'm') +
+        '<div class="fld wide"><label>' + T('f_mat') + '</label>' + SEG('mat', [['cu', T('mat_cu')], ['cca', T('mat_cca')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_volt') + '</label>' + SEG('volt', [['13.8', T('v_run')], ['12.6', T('v_off')]]) + '</div>' +
         '</div></div><div id="out"></div>';
     },
     out: function (s) {
       var r = C.powerWire({ watt: num(s.watt), eff: s.cls === 'ab' ? 0.6 : 0.8, volt: num(s.volt), len: num(s.len), gnd: num(s.gnd), mat: s.mat, drop: 0.5 });
-      if (r.err) { $('#out').innerHTML = '<div class="card">' + MSG('info', 'Add meg a teljesítményt és a kábel hosszát.') + '</div>'; return; }
-      var h = '<div class="card"><h3>Eredmény</h3><div class="res">';
-      if (r.cable) h += KV('Ajánlott tápkábel', fmt(r.cable.mm, 0) + ' mm²', r.cable.awg, true);
-      h += KV('Áramfelvétel (csúcs)', fmt(r.I, 0), 'A') + KV('Minimális keresztmetszet', fmt(r.aMin, 1), 'mm²');
-      if (r.cable) h += KV('Fő biztosíték', r.fuse ? fmt(r.fuse, 0) : '–', 'A') + KV('Feszültségesés', fmt(r.dropReal, 2), 'V');
+      if (r.err) { $('#out').innerHTML = info(T('wire_enter')); return; }
+      var h = '<div class="card"><h3>' + T('res_h') + '</h3><div class="res">';
+      if (r.cable) h += KV(T('r_cable'), fmt(r.cable.mm, 0) + ' mm²', r.cable.awg, true);
+      h += KV(T('r_I'), fmt(r.I, 0), 'A') + KV(T('r_amin'), fmt(r.aMin, 1), 'mm²');
+      if (r.cable) h += KV(T('r_fuse'), r.fuse ? fmt(r.fuse, 0) : '–', 'A') + KV(T('r_drop'), fmt(r.dropReal, 2), 'V');
       h += '</div>';
-      if (!r.cable) h += MSG('err', 'Ekkora áramhoz 95 mm² sem elég. Oszd meg a terhelést két tápkábelre, vagy tegyél be második akkumulátort.');
-      if (r.upsized) h += MSG('info', 'Egy mérettel vastagabb kábelt választottam, hogy a biztosíték védje a kábelt.');
-      if (s.mat === 'cca') h += MSG('warn', 'A CCA kábel ellenállása kb. 60%-kal nagyobb a rézénél, és jobban melegszik. Ha teheted, válassz tiszta rezet.');
-      if (r.big3) h += MSG('warn', '100 A fölött érdemes megcsinálni a „Big 3” cserét: akku plusz–generátor, akku mínusz–karosszéria, motor–karosszéria vezeték vastagítását.');
-      h += '<ol class="steps mt"><li>A fő biztosítékot legfeljebb 30–40 cm-re tedd az akkumulátor pluszától.</li><li>A testkábel legyen ugyanolyan vastag, mint a tápkábel, és a lehető legrövidebb. A rögzítési pontot csiszold fémtisztára.</li><li>Ha több erősítőd van, osztóblokkban mindegyik kapjon saját biztosítékot, a gyártó által ajánlott értékkel.</li><li>A kábelt gumigyűrűvel (tömszelencével) vezesd át a karosszérián.</li></ol></div>';
+      if (!r.cable) h += MSG('err', T('e_nocable'));
+      if (r.upsized) h += MSG('info', T('i_upsized'));
+      if (s.mat === 'cca') h += MSG('warn', T('w_cca'));
+      if (r.big3) h += MSG('warn', T('w_big3'));
+      h += '<ol class="steps mt">' + T('wire_steps').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
       $('#out').innerHTML = h;
     }
   };
 
   /* ===== KERESZTVÁLTÓ ===== */
   CALCS.xo = {
-    name: 'Passzív keresztváltó', ic: 'xover', desc: 'Kondenzátor és tekercs értéke',
+    ic: 'xover',
     form: function () {
-      return '<p class="intro">Megadom a kondenzátor (C) és a tekercs (L) értékét egy egyszerű passzív váltóhoz.</p>' +
-        '<div class="card"><div class="fields">' + F('f', 'Vágási frekvencia', 'Hz') + F('r', 'Hangszóró impedanciája', 'Ω') +
-        '<div class="fld wide"><label>Típus</label>' + SEG('type', [['1', '1. rendű · 6 dB/okt'], ['bw2', 'Butterworth · 12 dB'], ['lr2', 'Linkwitz–Riley · 12 dB']]) + '</div>' +
-        '<div class="fld wide"><label>Gyakori vágások</label>' + CHIPS('f', [['80', '80 Hz'], ['2500', '2,5 kHz'], ['3500', '3,5 kHz'], ['5000', '5 kHz']]) + '</div>' +
+      return '<p class="intro">' + T('xo_intro') + '</p>' +
+        '<div class="card"><div class="fields">' + F('f', T('f_f'), 'Hz') + F('r', T('f_r'), 'Ω') +
+        '<div class="fld wide"><label>' + T('f_type') + '</label>' + SEG('type', [['1', T('xo1')], ['bw2', T('xo_bw')], ['lr2', T('xo_lr')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_common') + '</label>' + CHIPS('f', [['80', '80 Hz'], ['2500', fmt(2.5, 1) + ' kHz'], ['3500', fmt(3.5, 1) + ' kHz'], ['5000', '5 kHz']], true) + '</div>' +
         '</div></div><div id="out"></div>';
     },
     out: function (s) {
       var r = C.crossover({ f: num(s.f), r: num(s.r), type: s.type });
-      if (r.err) { $('#out').innerHTML = '<div class="card">' + MSG('info', 'Add meg a frekvenciát és az impedanciát.') + '</div>'; return; }
-      var h = '<div class="card"><h3>Alkatrészek</h3><div class="res">' + KV('Kondenzátor (C)', fmt(r.C, 2), 'µF', true) + KV('Legközelebbi szabványos', fmt(r.Ce12, 1), 'µF') + KV('Tekercs (L)', fmt(r.L, 3), 'mH') + '</div>';
-      h += '<table class="t mt"><tr><th>Ág</th><th>Bekötés</th></tr>';
-      if (r.order === 1) h += '<tr><td>Magas</td><td>C sorosan a magassugárzó pluszával</td></tr><tr><td>Mély/közép</td><td>L sorosan a hangszóró pluszával</td></tr>';
-      else h += '<tr><td>Magas</td><td>C sorosan, utána L párhuzamosan a magassugárzóval</td></tr><tr><td>Mély/közép</td><td>L sorosan, utána C párhuzamosan a hangszóróval</td></tr>';
-      h += '</table>';
-      if (r.polarity) h += MSG('info', r.polarity);
-      h += '<div class="hint">A számítás a névleges impedanciával dolgozik. A valódi hangszóró impedanciája frekvenciafüggő, ezért a végeredmény eltérhet. A kondenzátor legyen fólia (MKP), legalább 100 V-os, a tekercs pedig légmagos vagy kis ellenállású.</div></div>';
+      if (r.err) { $('#out').innerHTML = info(T('xo_enter')); return; }
+      var h = '<div class="card"><h3>' + T('r_parts') + '</h3><div class="res">' + KV(T('r_C'), fmt(r.C, 2), 'µF', true) + KV(T('r_Ce12'), fmt(r.Ce12, 1), 'µF') + KV(T('r_L'), fmt(r.L, 3), 'mH') + '</div>';
+      h += '<table class="t mt"><tr><th>' + T('th_branch') + '</th><th>' + T('th_how') + '</th></tr>';
+      var o = r.order === 1 ? '1' : '2';
+      h += '<tr><td>' + T('br_hi') + '</td><td>' + T('xo' + o + '_hi') + '</td></tr><tr><td>' + T('br_lo') + '</td><td>' + T('xo' + o + '_lo') + '</td></tr></table>';
+      if (r.polarity) h += MSG('info', T(r.polarity));
+      h += '<div class="hint">' + T('xo_hint') + '</div></div>';
       $('#out').innerHTML = h;
     }
   };
 
   /* ===== DSP ===== */
   CALCS.dsp = {
-    name: 'DSP-késleltetés', ic: 'clock', desc: 'Időzítés a hangszórók távolsága alapján',
+    ic: 'clock',
     form: function (s) {
-      return '<p class="intro">Mérőszalaggal mérd meg, milyen messze van az egyes hangszórók közepe a fejed közepétől (a fejtámla közepétől, fülmagasságban). Amelyiket nem használod, hagyd üresen.</p>' +
-        '<div class="card"><h3>Távolságok<span class="h-act"><button class="btn sm" data-act="example">Példa</button></span></h3><div class="fields">' +
-        s.rows.map(function (rw, i) { return '<div class="fld"><label>' + esc(rw[0]) + '</label><div class="inp"><input data-row="' + i + '" inputmode="decimal" autocomplete="off" value="' + esc(rw[1]) + '"><span class="u">cm</span></div></div>'; }).join('') +
-        '<div class="fld wide"><label>A DSP mintavételi frekvenciája</label>' + CHIPS('fsr', [['44100', '44,1 kHz'], ['48000', '48 kHz'], ['96000', '96 kHz']]) + '</div></div></div><div id="out"></div>';
+      var names = T('dsp_rows');
+      return '<p class="intro">' + T('dsp_intro') + '</p>' +
+        '<div class="card">' + CARDH(T('dist_h'), true) + '<div class="fields">' +
+        names.map(function (nm, i) { return '<div class="fld"><label>' + esc(nm) + '</label><div class="inp"><input data-row="' + i + '" inputmode="decimal" autocomplete="off" value="' + esc(showVal(s.d[i])) + '"><span class="u">cm</span></div></div>'; }).join('') +
+        '<div class="fld wide"><label>' + T('f_fsr') + '</label>' + CHIPS('fsr', [['44100', fmt(44.1, 1) + ' kHz'], ['48000', '48 kHz'], ['96000', '96 kHz']]) + '</div></div></div><div id="out"></div>';
     },
-    exampleFn: function (s) { var v = ['112', '98', '138', '125', '', '', '170']; s.rows.forEach(function (r, i) { r[1] = v[i]; }); },
+    exampleFn: function (s) { s.d = ['112', '98', '138', '125', '', '', '170']; },
     out: function (s) {
-      var r = C.timeAlign({ list: s.rows.map(function (x) { return { name: x[0], cm: num(x[1]) }; }), fsr: num(s.fsr) });
-      if (r.err) { $('#out').innerHTML = '<div class="card">' + MSG('info', r.err) + '</div>'; return; }
-      $('#out').innerHTML = '<div class="card"><h3>Késleltetések</h3><table class="t"><tr><th>Hangszóró</th><th class="n">Táv.</th><th class="n">Késleltetés</th><th class="n">Minta</th></tr>' +
+      var names = T('dsp_rows');
+      var r = C.timeAlign({ list: s.d.map(function (v, i) { return { name: names[i], cm: num(v) }; }), fsr: num(s.fsr) });
+      if (r.err) { $('#out').innerHTML = info(T(r.err)); return; }
+      $('#out').innerHTML = '<div class="card"><h3>' + T('dsp_h') + '</h3><table class="t"><tr><th>' + T('th_spk') + '</th><th class="n">' + T('th_dist') + '</th><th class="n">' + T('th_delay') + '</th><th class="n">' + T('th_smp') + '</th></tr>' +
         r.list.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="n">' + fmt(x.cm, 0) + ' cm</td><td class="n"><b>' + fmt(x.ms, 2) + ' ms</b></td><td class="n">' + x.smp + '</td></tr>'; }).join('') +
-        '</table><div class="hint">A legtávolabbi hangszóró kap 0-t, a többit hozzá késleltetem. Ha a DSP távolságot kér (cm), add meg közvetlenül a mért értékeket. A mélyládánál gyakran fülre kell még finomítani, mert a láda és az utastér is késleltet.</div></div>';
+        '</table><div class="hint">' + T('dsp_hint') + '</div></div>';
     }
   };
 
   /* ===== GAIN ===== */
   CALCS.gain = {
-    name: 'Gain beállítása', ic: 'gauge', desc: 'Célfeszültség multiméteres beállításhoz',
-    example: { watt: '500', ohm: '2' },
+    ic: 'gauge', example: { watt: 500, ohm: 2 },
     form: function () {
-      return '<p class="intro">A gain nem hangerő-szabályzó: az erősítő bemeneti érzékenységét illeszti a fejegységhez. Ha jól állítod be, nem torzít, és nem ég le a hangszóró.</p>' +
-        '<div class="card"><h3>Adatok<span class="h-act"><button class="btn sm" data-act="example">Példa</button></span></h3><div class="fields">' + F('watt', 'Erősítő RMS csatornánként (ezen az ohmon)', 'W', { wide: true }) +
-        '<div class="fld wide"><label>Terhelés</label>' + CHIPS('ohm', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω'], ['8', '8 Ω']]) + '</div></div></div><div id="out"></div>';
+      return '<p class="intro">' + T('gain_intro') + '</p>' +
+        '<div class="card">' + CARDH(T('data_h'), true) + '<div class="fields">' + F('watt', T('f_gw'), 'W', { wide: true }) +
+        '<div class="fld wide"><label>' + T('f_load') + '</label>' + CHIPS('ohm', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω'], ['8', '8 Ω']], true) + '</div></div></div><div id="out"></div>';
     },
     out: function (s) {
       var r = C.gain({ watt: num(s.watt), ohm: num(s.ohm) });
-      if (r.err) { $('#out').innerHTML = '<div class="card">' + MSG('info', 'Add meg az erősítő RMS teljesítményét.') + '</div>'; return; }
-      $('#out').innerHTML = '<div class="card"><h3>Célfeszültség</h3><div class="res">' + KV('Teljes teljesítményre', fmt(r.v, 1), 'V AC', true) + KV('Óvatosabban (80%)', fmt(r.v80, 1), 'V AC') + '</div>' +
-        '<ol class="steps mt"><li>A fejegységen kapcsold ki az EQ-t, a loudnesst és a basszuskiemelést. A fadert és a balanszot tedd középre.</li><li>Az erősítőn tekerd a gaint minimumra, a basszuskiemelést (bass boost) kapcsold ki.</li><li><b>Kösd le a hangszórókat</b> az erősítő kimenetéről.</li><li>Játssz le 0 dB-es szinuszjelet: mélynyomóhoz 40–50 Hz-eset, közép- és magassugárzóhoz 1 kHz-eset.</li><li>A fejegység hangerejét tedd arra a szintre, ahol még nem torzít (jellemzően a maximum kb. ¾-e).</li><li>Állítsd a multimétert AC feszültségre, és mérd a kimenet plusz és mínusz pontja között.</li><li>Tekerd a gaint addig, amíg el nem éred a célfeszültséget. Utána kapcsold ki, és kösd vissza a hangszórókat.</li></ol></div>';
+      if (r.err) { $('#out').innerHTML = info(T('gain_enter')); return; }
+      $('#out').innerHTML = '<div class="card"><h3>' + T('gain_h') + '</h3><div class="res">' + KV(T('r_full'), fmt(r.v, 1), 'V AC', true) + KV(T('r_80'), fmt(r.v80, 1), 'V AC') + '</div>' +
+        '<ol class="steps mt">' + T('gain_steps').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
     }
   };
 
   /* ---------- nézetek ---------- */
   var tab = 'tools';
-  function setHeader(t, sub, back) {
-    $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back;
-  }
+  function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; }
   function mount(html) { var v = $('#view'); v.innerHTML = html; v.classList.remove('view-in'); void v.offsetWidth; v.classList.add('view-in'); window.scrollTo(0, 0); }
 
   function viewTools() {
-    curId = null; setHeader('Hangtér', 'autóhifi tervező', false);
-    mount('<p class="hello">Válassz egy eszközt. Minden kalkulátor megjegyzi, amit utoljára beírtál.</p><div class="grid">' +
-      Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '"><span class="ti">' + ic(c.ic) + '</span><b>' + c.name + '</b><span>' + c.desc + '</span></button>'; }).join('') +
-      '</div><div class="soon"><b>Hamarosan: projekt mód.</b> Egy autóhoz összeállíthatod az egész rendszert: fejegység, hangszórók, erősítő, láda, kábelezés, és a végén összesítő lap. Ezek a kalkulátorok lesznek az alapjai.</div>');
+    curId = null; setHeader('Hangtér', T('app_sub'), false);
+    mount('<p class="hello">' + T('hello') + '</p><div class="grid">' +
+      Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '"><span class="ti">' + ic(c.ic) + '</span><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></button>'; }).join('') +
+      '</div><div class="soon">' + T('soon') + '</div>');
   }
   function viewCalc(id) {
     curId = id; var c = CALCS[id];
-    setHeader(c.name, 'Hangtér', true);
+    setHeader(T(id + '_name'), 'Hangtér', true);
     mount(c.form(cur()));
     c.out(cur());
   }
   function viewHelp() {
-    curId = null; setHeader('Fogalmak', 'rövid magyarázatok', false);
-    var g = [
-      ['Fs (rezonanciafrekvencia)', 'A hangszóró saját rezonanciája szabad levegőn. Minél kisebb, annál mélyebbre képes elvileg lemenni.'],
-      ['Qts (teljes jósági tényező)', 'Megmutatja, mennyire „csillapított” a hangszóró. Kb. 0,4 alatt inkább reflexbe, 0,5 fölött inkább zártba való.'],
-      ['Vas (egyenértékű térfogat)', 'Akkora légtérfogat, amelynek rugalmassága megegyezik a hangszóró felfüggesztésével. Literben adják meg.'],
-      ['Qtc', 'A zárt láda és a hangszóró együttes jósági tényezője. A 0,707 a legsimább, a nagyobb érték kisebb ládát és ütősebb, de kevésbé mély hangot jelent.'],
-      ['Fb (hangolás)', 'A reflexláda rezonanciája, ezt a cső hossza és keresztmetszete határozza meg. E körül a cső adja a hang nagy részét.'],
-      ['F3', 'Az a frekvencia, ahol a kimenet 3 dB-lel esik. Ennél lejjebb a mély gyorsan gyengül.'],
-      ['EBP', 'Fs/Qts. 50 alatt zárt, 100 fölött reflex, a kettő között mindkettő jó lehet.'],
-      ['Sd, Xmax', 'A membrán sugárzó felülete és a lengőtekercs lineáris kitérése. Ezekből becsülöm a légsebességet a csőben.'],
-      ['Utastér-erősítés', 'Az autó zárt tere egy adott frekvencia alatt felerősíti a mélyet, oktávonként nagyjából 12 dB-lel. Minél kisebb az autó, annál magasabbról indul.'],
-      ['RMS', 'A folyamatos, tartósan leadható teljesítmény. A „max” vagy „peak” érték erre nem jó.'],
-      ['SVC / DVC', 'Egy- vagy kéttekercses hangszóró. A DVC két tekercsét sorosan vagy párhuzamosan kötheted, így több impedancia közül választhatsz.'],
-      ['OFC / CCA', 'Tiszta oxigénmentes réz, illetve rézbevonatú alumínium. A CCA olcsóbb, de nagyobb az ellenállása és jobban melegszik.'],
-      ['Big 3', 'Az akku, a generátor és a karosszéria közötti három gyári vezeték cseréje vastagabbra. Nagy teljesítményű rendszereknél ajánlott.'],
-      ['Butterworth / Linkwitz–Riley', 'Keresztváltó-típusok. Az LR2 a vágásnál −6 dB-t ad, így a két ág összege sima lesz.']
-    ];
-    mount('<div class="card"><dl class="gl">' + g.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>');
+    curId = null; setHeader(T('help_title'), T('help_sub'), false);
+    mount('<div class="card"><dl class="gl">' + T('gloss').map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>');
   }
   function viewSettings() {
-    curId = null; setHeader('Beállítások', '', false);
-    mount('<div class="card"><h3>Megjelenés</h3>' + '<div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>Nappali</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>Éjszakai</button></div></div>' +
-      '<div class="card"><h3>Adatok</h3><p class="intro" style="margin:0 0 10px">A beírt értékek csak ezen a készüléken, a böngészőben tárolódnak.</p><button class="btn" data-act="reset">' + '<span style="display:inline-block;width:16px;vertical-align:-3px">' + ic('trash') + '</span> Minden kalkulátor ürítése</button></div>' +
-      '<div class="card"><h3>Névjegy</h3><p class="intro" style="margin:0">A számítások tájékoztató jellegűek. A láda-szimuláció a Thiele–Small modellre épül, az autó valódi akusztikája ettől eltérhet.</p></div>' +
+    curId = null; setHeader(T('set_title'), '', false);
+    mount('<div class="card"><h3>' + T('set_lang') + '</h3><div class="seg" data-lang-seg>' + LANGS.map(function (l) { return '<button data-v="' + l + '"' + (S.lang === l ? ' class="on"' : '') + '>' + L[l]._name + '</button>'; }).join('') + '</div></div>' +
+      '<div class="card"><h3>' + T('set_look') + '</h3><div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>' + T('light') + '</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>' + T('dark') + '</button></div></div>' +
+      '<div class="card"><h3>' + T('set_data') + '</h3><p class="intro" style="margin:0 0 10px">' + T('set_data_txt') + '</p><button class="btn" data-act="reset"><span style="display:inline-block;width:16px;vertical-align:-3px">' + ic('trash') + '</span> ' + T('btn_reset') + '</button></div>' +
+      '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0">' + T('about_txt') + '</p></div>' +
       '<div class="ver">Hangtér ' + APP_VERSION + '</div>');
   }
   function go(t) {
@@ -442,32 +445,44 @@
     if (t === 'tools') viewTools(); else if (t === 'help') viewHelp(); else viewSettings();
   }
 
-  /* ---------- téma ---------- */
+  /* ---------- téma, nyelv ---------- */
   function applyTheme() {
     document.documentElement.dataset.theme = S.theme;
     $('#themeBtn').innerHTML = ic(S.theme === 'dark' ? 'sun' : 'moon'); // azt mutatja, amire vált
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = S.theme === 'dark' ? '#0e1116' : '#f3f4f6';
   }
+  function applyLang() {
+    document.documentElement.lang = S.lang;
+    document.title = 'Hangtér – ' + T('app_sub');
+    $$('#bnav [data-tab]').forEach(function (b) { b.querySelector('.nl').textContent = T({ tools: 'nav_tools', help: 'nav_help', settings: 'nav_set' }[b.dataset.tab]); });
+    var sp = $('#splash .sp-sub'); if (sp) sp.textContent = T('app_sub');
+  }
 
   /* ---------- események ---------- */
   function openCalc(id) { history.pushState({ calc: id }, ''); viewCalc(id); }
+  function toIn(v) { return typeof v === 'number' ? String(v) : v; }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-open],[data-tab],[data-seg] [data-v],[data-theme-seg] [data-v],[data-act],[data-sel],#back,#themeBtn');
+    var t = e.target.closest('[data-open],[data-tab],[data-seg] [data-v],[data-theme-seg] [data-v],[data-lang-seg] [data-v],[data-act],[data-sel],#back,#themeBtn');
     if (!t) return;
     if (t.dataset.open) { openCalc(t.dataset.open); return; }
     if (t.dataset.tab) { if (curId) history.back(); go(t.dataset.tab); return; }
     if (t.id === 'back') { history.back(); return; }
     if (t.id === 'themeBtn') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (tab === 'settings' && !curId) viewSettings(); else if (curId === 'box') CALCS.box.out(cur()); return; }
     if (t.parentNode.hasAttribute('data-theme-seg')) { S.theme = t.dataset.v; save(); applyTheme(); viewSettings(); return; }
+    if (t.parentNode.hasAttribute('data-lang-seg')) { S.lang = t.dataset.v; save(); applyLang(); viewSettings(); return; }
     if (t.dataset.sel !== undefined) { cur().sel = +t.dataset.sel; save(); CALCS[curId].out(cur()); return; }
-    if (t.dataset.act === 'example') { var c = CALCS[curId]; if (c.exampleFn) c.exampleFn(cur()); else Object.assign(cur(), c.example); save(); viewCalc(curId); return; }
+    if (t.dataset.act === 'example') {
+      var c = CALCS[curId];
+      if (c.exampleFn) c.exampleFn(cur()); else Object.keys(c.example).forEach(function (k) { cur()[k] = toIn(c.example[k]); });
+      save(); viewCalc(curId); return;
+    }
     if (t.dataset.act === 'suggest') {
       var s = cur(), v = C.ventedSuggest({ fs: num(s.fs), qts: num(s.qts), vas: num(s.vas), n: num(s.n) || 1 });
-      if (v.err) { alertMsg(v.err); return; }
-      s.vbV = fmt(v.vb, 1); s.fbV = fmt(v.fb, 1); save(); viewCalc(curId); return;
+      if (v.err) { var o = $('#out'); if (o) o.innerHTML = '<div class="card">' + MSG('err', T(v.err)) + '</div>'; return; }
+      s.vbV = String(Math.round(v.vb * 10) / 10); s.fbV = String(Math.round(v.fb * 10) / 10); save(); viewCalc(curId); return;
     }
     if (t.dataset.act === 'reset') {
-      if (!t.dataset.armed) { t.dataset.armed = '1'; t.innerHTML = 'Biztosan? Koppints még egyszer'; t.classList.add('ac'); return; }
+      if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       Object.keys(DEF).forEach(function (k) { S.c[k] = clone(DEF[k]); }); save(); viewSettings(); return;
     }
     var seg = t.parentNode.dataset.seg;
@@ -476,11 +491,10 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
-  function alertMsg(m) { var o = $('#out'); if (o) o.innerHTML = '<div class="card">' + MSG('err', m) + '</div>'; }
   document.addEventListener('input', function (e) {
     var t = e.target; if (!curId) return;
     if (t.dataset.k) { cur()[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; }
-    else if (t.dataset.row !== undefined) { cur().rows[+t.dataset.row][1] = t.value; }
+    else if (t.dataset.row !== undefined) { cur().d[+t.dataset.row] = t.value; }
     else return;
     save();
     // a chipek kijelölése kövesse a kézzel beírt értéket
@@ -490,7 +504,7 @@
   window.addEventListener('popstate', function () { if (curId) go(tab); });
 
   /* ---------- indulás ---------- */
-  load(); applyTheme();
+  load(); applyTheme(); applyLang();
   $('#back').innerHTML = ic('back');
   $$('#bnav .ni').forEach(function (n) { n.innerHTML = ic(n.dataset.ic); });
   go('tools');
