@@ -341,3 +341,15 @@ html{background:#08090b}html:not([data-theme="dark"]){background:#c9cdd3}body{ba
 .gtip.warn{border-left-color:var(--er)}.gtip.warn .gk{color:var(--er)}
 .gtip.trick{border-left-color:#38bdf8}.gtip.trick .gk{color:#38bdf8}
 .gtip.idea{border-left-color:var(--ok)}.gtip.idea .gk{color:var(--ok)}
+
+/* saját legördülő (márka, modell) – mobilon is működik */
+.combo-f{position:relative}
+.combo{position:relative}
+.combo input{padding-right:42px}
+.cbtn{position:absolute;right:0;top:0;bottom:0;width:42px;border:0;background:none;cursor:pointer}
+.cbtn::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-6px 0 0 -4px;border-right:2px solid var(--mu);border-bottom:2px solid var(--mu);transform:rotate(45deg)}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.45);padding:4px}
+.sugg button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:9px;font-size:15px;cursor:pointer;color:var(--tx)}
+.sugg button:active,.sugg button:hover{background:var(--ac2);color:var(--ac)}
+.car.edit{overflow:visible}

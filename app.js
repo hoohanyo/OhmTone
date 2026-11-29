@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.9';
+  var APP_VERSION = '0.9.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -573,11 +573,31 @@
     'Volvo': ['C30', 'S40', 'S60', 'S80', 'V40', 'V50', 'V60', 'V70', 'XC40', 'XC60', 'XC90']
   };
   // modellek a választott márkához: beépített lista + amit a közösség már felvett
-  function modelOpts(make) {
+  function modelList(make) {
     var m = String(make || '').trim().toLowerCase(), list = [];
     Object.keys(MODELS).forEach(function (k) { if (k.toLowerCase() === m) list = MODELS[k].slice(); });
     ((S.comm && S.comm.cars) || []).concat(S.cars || []).forEach(function (c) { if (String(c.make).toLowerCase() === m && list.indexOf(c.model) < 0) list.push(c.model); });
-    return list.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+    return list.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+  }
+  function makeList() {
+    var list = MAKES.slice();
+    ((S.comm && S.comm.cars) || []).concat(S.cars || []).forEach(function (c) { if (c.make && !list.some(function (x) { return x.toLowerCase() === String(c.make).toLowerCase(); })) list.push(c.make); });
+    return list.sort(function (a, b) { return a.localeCompare(b); });
+  }
+  // saját legördülő: gépelésre szűr, a nyílra koppintva a teljes listát mutatja
+  function comboShow(kind, all) {
+    var box = $('#sugg-' + kind), inp = $('[data-combo="' + kind + '"]'); if (!box || !inp) return;
+    var q = all ? '' : inp.value.trim().toLowerCase(), src = kind === 'make' ? makeList() : modelList(G.edit && G.edit.make);
+    var a = src.filter(function (x) { return x.toLowerCase().indexOf(q) === 0; }), b = src.filter(function (x) { var i = x.toLowerCase().indexOf(q); return i > 0; });
+    var list = a.concat(b).slice(0, 80);
+    if (!list.length || (list.length === 1 && list[0].toLowerCase() === q)) { box.hidden = true; return; }
+    box.innerHTML = list.map(function (x) { return '<button type="button" data-pick="' + kind + '" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('');
+    box.hidden = false;
+  }
+  function comboHide() { $$('.sugg').forEach(function (b) { b.hidden = true; }); }
+  function GC(k, label) {
+    var v = G.edit[k] === undefined ? '' : G.edit[k];
+    return '<div class="fld combo-f"><label>' + label + '</label><div class="inp combo"><input data-g="' + k + '" data-combo="' + k + '" autocomplete="off" autocapitalize="words" placeholder="' + T('ph_pick') + '" value="' + esc(v) + '"><button type="button" class="cbtn" data-cbtn="' + k + '" aria-label="' + T('ph_pick') + '"></button></div><div class="sugg" id="sugg-' + k + '" hidden></div></div>';
   }
   function GY(k, label, opt) {
     var cur = String(G.edit[k] || ''), yNow = new Date().getFullYear() + 1, o = '<option value="">' + (opt ? T('ph_opt') : '–') + '</option>';
@@ -636,8 +656,8 @@
         '<button class="btn sm" data-gact="del" data-id="' + c.id + '">' + T('delete') + '</button></div></div>';
     });
     if (G.edit) {
-      h += '<div class="car edit"><datalist id="makes">' + MAKES.map(function (m) { return '<option value="' + m + '">'; }).join('') + '</datalist><datalist id="models">' + modelOpts(G.edit.make) + '</datalist><div class="fields">' +
-        GF('make', T('f_make'), '', { text: true, list: 'makes', ph: T('ph_pick') }) + GF('model', T('f_model'), '', { text: true, list: 'models', ph: T('ph_pick') }) +
+      h += '<div class="car edit"><div class="fields">' +
+        GC('make', T('f_make')) + GC('model', T('f_model')) +
         GY('yFrom', T('f_yfrom')) + GY('yTo', T('f_yto'), true) +
         GS('front', T('f_front')) + GF('fDepth', T('f_fdepth'), 'mm', { ph: T('ph_opt') }) +
         GS('fAlt', T('f_falt')) + GF('fRing', T('f_ring'), 'mm', { ph: T('ph_opt') }) +
@@ -799,6 +819,15 @@
   function openCalc(id) { history.pushState({ calc: id }, ''); viewCalc(id); }
   function toIn(v) { return typeof v === 'number' ? String(v) : v; }
   document.addEventListener('click', function (e) {
+    var pk = e.target.closest('[data-pick],[data-cbtn]');
+    if (pk && G.edit) {
+      if (pk.dataset.cbtn) { var bx = $('#sugg-' + pk.dataset.cbtn), wasOpen = bx && !bx.hidden; comboHide(); if (!wasOpen) comboShow(pk.dataset.cbtn, true); return; }
+      var kd = pk.dataset.pick, iv = $('[data-combo="' + kd + '"]');
+      G.edit[kd] = pk.dataset.v; if (iv) iv.value = pk.dataset.v; comboHide();
+      if (kd === 'make') { var mi = $('[data-combo="model"]'); if (mi && mi.value && modelList(pk.dataset.v).indexOf(mi.value) < 0) { mi.value = ''; G.edit.model = ''; } setTimeout(function () { comboShow('model', true); }, 0); }
+      return;
+    }
+    if (!e.target.closest('.combo-f')) comboHide();
     var gt = e.target.closest('[data-gact],[data-gseg] [data-v],[data-star],[data-tag]');
     if (gt && tab === 'garage' && !curId) {
       if (gt.dataset.gact) garageClick(gt);
@@ -854,9 +883,10 @@
     }
   });
   document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
+  document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.combo && G.edit) comboShow(e.target.dataset.combo, !e.target.value); });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (t.dataset.g === 'make') { var ml = $('#models'); if (ml) ml.innerHTML = modelOpts(t.value); } return; }
+    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (t.dataset.combo) comboShow(t.dataset.combo); return; }
     if (t.dataset.gq) { G.q = t.value; clearTimeout(G.qt); G.qt = setTimeout(function () { viewGarage(true); var q = $('[data-gq]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); return; }
     if (!curId) return;
     if (t.dataset.k) { cur()[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; }
