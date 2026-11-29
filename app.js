@@ -1,7 +1,7 @@
 /* Hangtér – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.2';
+  var APP_VERSION = '0.2.1';
   var KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -419,7 +419,7 @@
     curId = null; setHeader('Hangtér', T('app_sub'), false);
     mount('<p class="hello">' + T('hello') + '</p><div class="grid">' +
       Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '"><span class="ti">' + ic(c.ic) + '</span><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></button>'; }).join('') +
-      '</div><div class="soon">' + T('soon') + '</div>');
+      '</div><div class="soon">' + T('soon') + '</div><div class="ver">Hangtér ' + APP_VERSION + ' · ' + T('credit') + '</div>');
   }
   function viewCalc(id) {
     curId = id; var c = CALCS[id];
@@ -437,7 +437,7 @@
       '<div class="card"><h3>' + T('set_look') + '</h3><div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>' + T('light') + '</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>' + T('dark') + '</button></div></div>' +
       '<div class="card"><h3>' + T('set_data') + '</h3><p class="intro" style="margin:0 0 10px">' + T('set_data_txt') + '</p><button class="btn" data-act="reset"><span style="display:inline-block;width:16px;vertical-align:-3px">' + ic('trash') + '</span> ' + T('btn_reset') + '</button></div>' +
       '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0">' + T('about_txt') + '</p></div>' +
-      '<div class="ver">Hangtér ' + APP_VERSION + '</div>');
+      '<div class="ver">Hangtér ' + APP_VERSION + '<br>' + T('credit') + '</div>');
   }
   function go(t) {
     tab = t;
