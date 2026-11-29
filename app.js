@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.6';
+  var APP_VERSION = '0.7';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -21,6 +21,7 @@
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     gauge: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.2"/>',
     spk: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+    car: '<path d="M5 16.5V12l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4.5"/><path d="M3.5 16.5h17v2h-17z"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/><path d="M5 12h14"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
@@ -60,6 +61,8 @@
       lang: (d && LANGS.indexOf(d.lang) > -1) ? d.lang : detectLang(), c: {} };
     Object.keys(DEF).forEach(function (k) { S.c[k] = Object.assign(clone(DEF[k]), d && d.c && d.c[k] ? d.c[k] : {}); });
     // 0.1 → 0.2: a DSP sorai korábban [név, érték] párok voltak
+    S.cars = (d && d.cars) || []; S.activeCar = (d && d.activeCar) || null; S.comm = (d && d.comm) || null;
+    S.device = (d && d.device) || (function () { var a = 'abcdefghijklmnopqrstuvwxyz0123456789', r = ''; for (var i = 0; i < 20; i++) r += a[Math.floor(Math.random() * a.length)]; return r; })();
     var ds = S.c.dsp; if (ds.rows) { ds.d = ds.rows.map(function (r) { return r[1] || ''; }); delete ds.rows; }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* tárhely nem elérhető */ } }
@@ -248,7 +251,9 @@
   CALCS.spk = {
     ic: 'spk', isNew: true, example: { size: '165', depth: 62, hole: 142, sens: 90, rms: 60, pw: 18 },
     form: function (s) {
+      var ac = activeCar();
       return '<p class="intro">' + T('spk_intro') + '</p>' +
+        (ac ? '<div class="card carbar"><div><small>' + T('active_car') + '</small><b>' + esc(carName(ac)) + '</b></div><button class="btn sm ac" data-act="fillcar">' + T('fill_car') + '</button></div>' : '<div class="card carbar"><div><small>' + T('no_active') + '</small></div><button class="btn sm" data-tab="garage">' + T('nav_garage') + ' →</button></div>') +
         '<div class="card">' + CARDH(T('spk_size'), true) + CHIPS('size', C.SPK.map(function (z) { return [z.id, sizeLbl(z)]; })) +
         '<div class="fld mt"><label>' + T('spk_pos') + '</label>' + SEG('pos', [['front', T('pos_front')], ['rear', T('pos_rear')]]) + '</div></div>' +
         '<div class="card"><h3>' + T('spk_fit_h') + '</h3><div class="fields">' + F('depth', T('f_sdepth'), 'mm') + F('hole', T('f_hole'), 'mm', { ph: T('ph_opt') }) + '</div><div id="fit"></div></div>' +
@@ -464,6 +469,152 @@
     }
   };
 
+
+  /* ---------- AUTÓIM: saját autók + közösségi adatbázis ---------- */
+  var CFG = window.TUNIFY_CONFIG || {};
+  var MAKES = ['Alfa Romeo', 'Audi', 'BMW', 'Citroën', 'Dacia', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Jeep', 'Kia', 'Lada', 'Mazda', 'Mercedes-Benz', 'Mini', 'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Renault', 'Seat', 'Škoda', 'Smart', 'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo'];
+  var TAGS = ['fit_direct', 'needs_adapter', 'needs_spacer', 'window_hit', 'rattle', 'deaden', 'hu_enough', 'needs_amp', 'tweeter_apillar', 'easy', 'hard'];
+  var G = { edit: null, q: '', exp: null, busy: false, msg: null };
+  function okName(s, min) { s = String(s || '').trim(); return s.length >= min && s.length <= 40 && /^[0-9A-Za-zÀ-ž .\-\/+()]*$/.test(s); }
+  function carName(c) { return c.make + ' ' + c.model + ' (' + c.yFrom + (c.yTo && c.yTo != c.yFrom ? '–' + c.yTo : '') + ')'; }
+  function sizeTxt(id) { if (!id || id === '-') return T('sz_none'); var z = C.SPK.filter(function (x) { return x.id === id; })[0]; return z ? z.cm.replace(',', dec()) + ' cm' : id; }
+  function activeCar() { return (S.cars || []).filter(function (c) { return c.id === S.activeCar; })[0] || null; }
+  function sizeOpts(cur) { return '<option value="-"' + (cur === '-' ? ' selected' : '') + '>' + T('sz_none') + '</option>' + C.SPK.map(function (z) { return '<option value="' + z.id + '"' + (cur === z.id ? ' selected' : '') + '>' + esc(z.cm.replace(',', dec()) + ' cm · ' + z.inch.replace(',', dec())) + '</option>'; }).join(''); }
+  function GF(k, label, unit, o) {
+    o = o || {}; var v = G.edit[k] === undefined ? '' : G.edit[k];
+    return '<div class="fld' + (o.wide ? ' wide' : '') + '"><label>' + label + '</label><div class="inp"><input data-g="' + k + '" ' + (o.text ? 'autocomplete="off"' : 'inputmode="numeric" autocomplete="off"') + (o.list ? ' list="' + o.list + '"' : '') + ' placeholder="' + (o.ph || '') + '" value="' + esc(v) + '">' + (unit ? '<span class="u">' + unit + '</span>' : '') + '</div></div>';
+  }
+  function GS(k, label) { return '<div class="fld"><label>' + label + '</label><div class="inp"><select data-g="' + k + '">' + sizeOpts(G.edit[k] || '-') + '</select></div></div>'; }
+  function api(method, body) {
+    if (!CFG.api) return Promise.reject(new Error('noapi'));
+    var o = method === 'GET' ? {} : { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ device: S.device }, body)) };
+    return fetch(CFG.api, o).then(function (r) { return r.json(); });
+  }
+  function loadComm(force) {
+    if (!CFG.api || G.busy) return;
+    if (!force && S.comm && Date.now() - S.comm.at < 5 * 60000) return;
+    G.busy = true;
+    api('GET').then(function (d) { if (d && d.ok) { S.comm = { at: Date.now(), cars: d.cars }; save(); } })
+      .catch(function () { G.msg = ['warn', T('c_offline')]; })
+      .then(function () { G.busy = false; if (tab === 'garage' && !curId) viewGarage(true); });
+  }
+  function send(body, okMsg) {
+    G.busy = true; viewGarage(true);
+    api('POST', body).then(function (d) {
+      if (d && d.ok) { G.msg = ['ok', T(okMsg)]; S.comm = null; G.busy = false; loadComm(true); }
+      else { var ek = 'c_err_' + ((d && d.err) || 'x'); G.msg = ['err', T(ek in L.hu ? ek : 'c_err_x')]; }
+    }).catch(function () { G.msg = ['err', T('c_offline')]; })
+      .then(function () { G.busy = false; viewGarage(true); });
+  }
+  function tagLbl(t) { return T('tag_' + t); }
+
+  function viewGarage(keep) {
+    curId = null; setHeader(T('nav_garage'), T('garage_sub'), false);
+    var y = window.scrollY, h = '';
+    // saját autók
+    h += '<div class="card"><h3>' + T('my_cars') + '<span class="h-act"><button class="btn sm ac" data-gact="new">+ ' + T('add_car') + '</button></span></h3>';
+    if (!(S.cars && S.cars.length) && !G.edit) h += MSG('info', T('no_cars'));
+    (S.cars || []).forEach(function (c) {
+      var on = c.id === S.activeCar;
+      h += '<div class="car' + (on ? ' on' : '') + '"><div class="car-t"><b>' + esc(carName(c)) + '</b>' + (on ? '<span class="tag">' + T('active') + '</span>' : '') + '</div>' +
+        '<div class="car-s">' + T('sh_front') + ': <b>' + sizeTxt(c.front) + '</b>' + (c.fDepth ? ' · ' + c.fDepth + ' mm' : '') + ' &nbsp;|&nbsp; ' + T('sh_rear') + ': <b>' + sizeTxt(c.rear) + '</b>' + (c.rDepth ? ' · ' + c.rDepth + ' mm' : '') + (c.huW ? ' &nbsp;|&nbsp; ' + T('src_hu') + ': ' + c.huW + ' W' : '') + '</div>' +
+        '<div class="row mt">' + (on ? '' : '<button class="btn sm" data-gact="act" data-id="' + c.id + '">' + T('make_active') + '</button>') +
+        '<button class="btn sm" data-gact="edit" data-id="' + c.id + '">' + T('edit') + '</button>' +
+        (CFG.api ? '<button class="btn sm" data-gact="share" data-id="' + c.id + '">' + T('share') + '</button>' : '') +
+        '<button class="btn sm" data-gact="del" data-id="' + c.id + '">' + T('delete') + '</button></div></div>';
+    });
+    if (G.edit) {
+      h += '<div class="car edit"><datalist id="makes">' + MAKES.map(function (m) { return '<option value="' + m + '">'; }).join('') + '</datalist><div class="fields">' +
+        GF('make', T('f_make'), '', { text: true, list: 'makes', ph: 'Ford' }) + GF('model', T('f_model'), '', { text: true, ph: 'Mondeo Mk3' }) +
+        GF('yFrom', T('f_yfrom'), '', { ph: '2000' }) + GF('yTo', T('f_yto'), '', { ph: T('ph_opt') }) +
+        GS('front', T('f_front')) + GF('fDepth', T('f_fdepth'), 'mm', { ph: T('ph_opt') }) +
+        GS('rear', T('f_rear')) + GF('rDepth', T('f_rdepth'), 'mm', { ph: T('ph_opt') }) +
+        GF('huW', T('f_huw'), 'W', { ph: '18', wide: true }) +
+        '</div><div class="row mt"><button class="btn ac" data-gact="save">' + T('save') + '</button><button class="btn" data-gact="cancel">' + T('cancel') + '</button></div>' +
+        (G.edit.err ? MSG('err', T(G.edit.err)) : '') + '<div class="hint">' + T('car_hint') + '</div></div>';
+    }
+    h += '</div>';
+    // közösség
+    h += '<div class="card"><h3>' + T('comm_h') + (CFG.api ? '<span class="h-act"><button class="btn sm" data-gact="reload">' + T('reload') + '</button></span>' : '') + '</h3>';
+    if (G.msg) h += MSG(G.msg[0], G.msg[1]);
+    if (!CFG.api) h += MSG('info', T('comm_off'));
+    else {
+      h += '<div class="inp"><input data-gq="1" autocomplete="off" placeholder="' + T('search_ph') + '" value="' + esc(G.q) + '"></div>';
+      if (G.busy && !S.comm) h += MSG('info', T('loading'));
+      var list = (S.comm && S.comm.cars) || [], q = G.q.trim().toLowerCase();
+      if (q) list = list.filter(function (c) { return (c.make + ' ' + c.model).toLowerCase().indexOf(q) > -1; });
+      list = list.slice().sort(function (a, b) { return (b.confirms + b.exps) - (a.confirms + a.exps); }).slice(0, 40);
+      if (S.comm && !list.length) h += MSG('info', T(q ? 'no_match' : 'comm_empty'));
+      list.forEach(function (c) {
+        var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4);
+        h += '<div class="car"><div class="car-t"><b>' + esc(carName(c)) + '</b><span class="tag">✓ ' + c.confirms + '</span></div>' +
+          '<div class="car-s">' + T('sh_front') + ': <b>' + sizeTxt(c.front) + '</b>' + (c.fDepth ? ' · ' + c.fDepth + ' mm' : '') + ' &nbsp;|&nbsp; ' + T('sh_rear') + ': <b>' + sizeTxt(c.rear) + '</b>' + (c.rDepth ? ' · ' + c.rDepth + ' mm' : '') + '</div>' +
+          (c.exps ? '<div class="car-s">' + stars(c.stars) + ' <span>' + T('n_exps', { n: c.exps }) + '</span></div>' : '') +
+          (tags.length ? '<div class="chips mt">' + tags.map(function (t) { return '<span class="chip sm">' + tagLbl(t) + ' · ' + c.tags[t] + '</span>'; }).join('') + '</div>' : '') +
+          '<div class="row mt"><button class="btn sm" data-gact="take" data-id="' + c.id + '">' + T('take') + '</button><button class="btn sm" data-gact="confirm" data-id="' + c.id + '">' + T('confirm') + '</button><button class="btn sm" data-gact="exp" data-id="' + c.id + '">' + T('experience') + '</button><button class="btn sm" data-gact="report" data-id="' + c.id + '">' + T('report') + '</button></div>' +
+          (G.exp && G.exp.id === c.id ? expForm() : '') + '</div>';
+      });
+      h += '<div class="hint">' + T('comm_rules') + '</div>';
+    }
+    if (CFG.forum) h += '<div class="row mt"><a class="btn" href="' + esc(CFG.forum) + '" target="_blank" rel="noopener">' + T('forum') + ' →</a></div>';
+    h += '</div>';
+    if (keep) { $('#view').innerHTML = h; window.scrollTo(0, y); } else mount(h);
+    loadComm(false);
+  }
+  function stars(v) { var n = Math.round(v || 0), s = ''; for (var i = 1; i <= 5; i++) s += i <= n ? '★' : '☆'; return '<span class="stars">' + s + '</span> ' + fmt(v, 1) + ' ·'; }
+  function expForm() {
+    var e = G.exp;
+    return '<div class="exp mt"><div class="fld"><label>' + T('spk_pos') + '</label><div class="seg" data-gseg="pos"><button data-v="front"' + (e.pos === 'front' ? ' class="on"' : '') + '>' + T('pos_front') + '</button><button data-v="rear"' + (e.pos === 'rear' ? ' class="on"' : '') + '>' + T('pos_rear') + '</button></div></div>' +
+      '<div class="fld mt"><label>' + T('rating') + '</label><div class="starpick">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-star="' + n + '" aria-label="' + n + '"' + (e.stars >= n ? ' class="on"' : '') + '>★</button>'; }).join('') + '</div></div>' +
+      '<div class="fld mt"><label>' + T('what_happened') + '</label><div class="chips">' + TAGS.map(function (t) { return '<button class="chip' + (e.tags.indexOf(t) > -1 ? ' on' : '') + '" data-tag="' + t + '">' + tagLbl(t) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="row mt"><button class="btn ac" data-gact="sendexp">' + T('send') + '</button><button class="btn" data-gact="cancelexp">' + T('cancel') + '</button></div></div>';
+  }
+  function saveCar() {
+    var e = G.edit, yNow = new Date().getFullYear() + 1, yF = parseInt(e.yFrom, 10), yT = parseInt(e.yTo, 10);
+    if (!okName(e.make, 2) || !okName(e.model, 1)) { e.err = 'e_carname'; return false; }
+    if (!(yF >= 1960 && yF <= yNow)) { e.err = 'e_year'; return false; }
+    if (!(yT >= yF && yT <= yNow)) yT = yF;
+    if ((e.front || '-') === '-' && (e.rear || '-') === '-') { e.err = 'e_nosize'; return false; }
+    var dep = function (v) { var n = parseInt(v, 10); return n >= 20 && n <= 200 ? n : ''; };
+    var c = { id: e.id || ('m' + Date.now().toString(36)), make: e.make.trim(), model: e.model.trim(), yFrom: yF, yTo: yT, front: e.front || '-', rear: e.rear || '-', fDepth: dep(e.fDepth), rDepth: dep(e.rDepth), huW: parseInt(e.huW, 10) > 0 ? parseInt(e.huW, 10) : '' };
+    S.cars = S.cars || [];
+    var i = S.cars.map(function (x) { return x.id; }).indexOf(c.id);
+    if (i > -1) S.cars[i] = c; else S.cars.push(c);
+    if (!S.activeCar) S.activeCar = c.id;
+    save(); return true;
+  }
+  function garageClick(t) {
+    var a = t.dataset.gact, id = t.dataset.id, car = (S.cars || []).filter(function (c) { return c.id === id; })[0], comm = ((S.comm && S.comm.cars) || []).filter(function (c) { return c.id === id; })[0];
+    G.msg = null;
+    if (a === 'new') G.edit = { front: '165', rear: '-' };
+    else if (a === 'edit') G.edit = Object.assign({}, car);
+    else if (a === 'cancel') G.edit = null;
+    else if (a === 'save') { if (saveCar()) G.edit = null; }
+    else if (a === 'act') { S.activeCar = id; save(); }
+    else if (a === 'del') {
+      if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
+      S.cars = S.cars.filter(function (c) { return c.id !== id; }); if (S.activeCar === id) S.activeCar = S.cars[0] ? S.cars[0].id : null; save();
+    }
+    else if (a === 'share') { send({ action: 'addCar', make: car.make, model: car.model, yFrom: car.yFrom, yTo: car.yTo, front: car.front, rear: car.rear, fDepth: car.fDepth, rDepth: car.rDepth }, 'c_shared'); return; }
+    else if (a === 'take') {
+      S.cars = S.cars || []; var nc = { id: 'm' + Date.now().toString(36), make: comm.make, model: comm.model, yFrom: comm.yFrom, yTo: comm.yTo, front: comm.front, rear: comm.rear, fDepth: comm.fDepth || '', rDepth: comm.rDepth || '', huW: '' };
+      S.cars.push(nc); S.activeCar = nc.id; save(); G.msg = ['ok', T('c_taken')];
+    }
+    else if (a === 'confirm') { send({ action: 'confirm', id: id }, 'c_confirmed'); return; }
+    else if (a === 'report') {
+      if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('report_sure'); t.classList.add('ac'); return; }
+      send({ action: 'report', id: id, kind: 'car' }, 'c_reported'); return;
+    }
+    else if (a === 'exp') G.exp = G.exp && G.exp.id === id ? null : { id: id, pos: 'front', stars: 0, tags: [] };
+    else if (a === 'cancelexp') G.exp = null;
+    else if (a === 'sendexp') {
+      if (!G.exp.stars) { G.msg = ['err', T('e_stars')]; viewGarage(true); return; }
+      var ex = G.exp; G.exp = null; send({ action: 'addExp', carId: ex.id, stars: ex.stars, tags: ex.tags, pos: ex.pos }, 'c_exp_ok'); return;
+    }
+    else if (a === 'reload') { S.comm = null; loadComm(true); }
+    viewGarage(true);
+  }
+
   /* ---------- nézetek ---------- */
   var tab = 'tools';
   function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; $('#today').hidden = !!back; }
@@ -472,7 +623,7 @@
   function viewTools() {
     curId = null; setHeader('Tunify', T('app_sub'), false);
     var bars = [38, 62, 80, 92, 85, 70, 76, 60, 52, 58, 66, 48, 40, 46, 36, 30, 26, 22];
-    mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span>' + APP_VERSION + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + T('hello') + '</div><div class="spec" aria-hidden="true">' +
+    mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span>' + APP_VERSION + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + (activeCar() ? T('lcd_car', { n: esc(carName(activeCar())) }) : T('hello')) + '</div><div class="spec" aria-hidden="true">' +
       bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div><div class="grid">' +
       Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
       '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
@@ -496,9 +647,9 @@
   }
   function go(t) {
     tab = t;
-    $$('#bnav button').forEach(function (b, i) { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) $('.bn-ind').style.left = (i * 33.33) + '%'; });
+    $$('#bnav button').forEach(function (b, i) { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) $('.bn-ind').style.left = (i * 25) + '%'; });
     document.body.classList.toggle('home', t === 'tools');
-    if (t === 'tools') viewTools(); else if (t === 'help') viewHelp(); else viewSettings();
+    if (t === 'tools') viewTools(); else if (t === 'garage') viewGarage(); else if (t === 'help') viewHelp(); else viewSettings();
   }
 
   /* ---------- téma, nyelv ---------- */
@@ -510,7 +661,7 @@
   function applyLang() {
     document.documentElement.lang = S.lang;
     document.title = 'Tunify – ' + T('app_sub');
-    $$('#bnav [data-tab]').forEach(function (b) { b.querySelector('.nl').textContent = T({ tools: 'nav_tools', help: 'nav_help', settings: 'nav_set' }[b.dataset.tab]); });
+    $$('#bnav [data-tab]').forEach(function (b) { b.querySelector('.nl').textContent = T({ tools: 'nav_tools', garage: 'nav_garage', help: 'nav_help', settings: 'nav_set' }[b.dataset.tab]); });
     var sp = $('#splash .sp-sub'); if (sp) sp.textContent = T('app_sub');
     $('#langBtn').textContent = S.lang.toUpperCase();
     $('#langMenu').innerHTML = LANGS.map(function (l) { return '<button data-lang="' + l + '"' + (S.lang === l ? ' class="on"' : '') + '><b>' + l.toUpperCase() + '</b>' + L[l]._name + '</button>'; }).join('');
@@ -533,6 +684,14 @@
   function openCalc(id) { history.pushState({ calc: id }, ''); viewCalc(id); }
   function toIn(v) { return typeof v === 'number' ? String(v) : v; }
   document.addEventListener('click', function (e) {
+    var gt = e.target.closest('[data-gact],[data-gseg] [data-v],[data-star],[data-tag]');
+    if (gt && tab === 'garage' && !curId) {
+      if (gt.dataset.gact) garageClick(gt);
+      else if (gt.dataset.star) { G.exp.stars = +gt.dataset.star; viewGarage(true); }
+      else if (gt.dataset.tag) { var i = G.exp.tags.indexOf(gt.dataset.tag); if (i > -1) G.exp.tags.splice(i, 1); else if (G.exp.tags.length < 6) G.exp.tags.push(gt.dataset.tag); viewGarage(true); }
+      else { G.exp[gt.parentNode.dataset.gseg] = gt.dataset.v; viewGarage(true); }
+      return;
+    }
     var lb = e.target.closest('#langBtn,[data-lang]');
     if (lb) { if (lb.id === 'langBtn') { var m = $('#langMenu'); m.hidden = !m.hidden; lb.setAttribute('aria-expanded', String(!m.hidden)); } else setLang(lb.dataset.lang); return; }
     if (!$('#langMenu').hidden) closeLang();
@@ -550,6 +709,13 @@
       if (c.exampleFn) c.exampleFn(cur()); else Object.keys(c.example).forEach(function (k) { cur()[k] = toIn(c.example[k]); });
       save(); viewCalc(curId); return;
     }
+    if (t.dataset.act === 'fillcar') {
+      var ac = activeCar(), sp = cur(); if (!ac) return;
+      var front = sp.pos !== 'rear', sz = front ? ac.front : ac.rear, dp = front ? ac.fDepth : ac.rDepth;
+      if (sz && sz !== '-') sp.size = sz;
+      sp.depth = dp ? String(dp) : sp.depth; if (ac.huW) { sp.pw = String(ac.huW); sp.src = 'hu'; }
+      save(); var yy = window.scrollY; viewCalc(curId); window.scrollTo(0, yy); return;
+    }
     if (t.dataset.act === 'suggest') {
       var s = cur(), v = C.ventedSuggest({ fs: num(s.fs), qts: num(s.qts), vas: num(s.vas), n: num(s.n) || 1 });
       if (v.err) { var o = $('#out'); if (o) o.innerHTML = '<div class="card">' + MSG('err', T(v.err)) + '</div>'; return; }
@@ -565,8 +731,12 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
   document.addEventListener('input', function (e) {
-    var t = e.target; if (!curId) return;
+    var t = e.target;
+    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; return; }
+    if (t.dataset.gq) { G.q = t.value; clearTimeout(G.qt); G.qt = setTimeout(function () { viewGarage(true); var q = $('[data-gq]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); return; }
+    if (!curId) return;
     if (t.dataset.k) { cur()[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; }
     else if (t.dataset.row !== undefined) { cur().d[+t.dataset.row] = t.value; }
     else return;

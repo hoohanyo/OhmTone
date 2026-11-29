@@ -38,7 +38,7 @@ main{max-width:760px;margin:0 auto;padding:14px 12px 20px}
 #bnav button.on{color:var(--ac)}
 #bnav .ni svg{width:22px;height:22px;transition:transform .25s}
 #bnav button.on .ni svg{transform:translateY(-2px)}
-.bn-ind{position:absolute;top:0;height:3px;width:33.33%;background:var(--ac);border-radius:0 0 3px 3px;transition:left .3s cubic-bezier(.4,1.4,.6,1)}
+.bn-ind{position:absolute;top:0;height:3px;width:25%;background:var(--ac);border-radius:0 0 3px 3px;transition:left .3s cubic-bezier(.4,1.4,.6,1)}
 
 /* cards */
 .hello{margin:2px 2px 14px;color:var(--mu);font-size:14px}
@@ -293,3 +293,20 @@ html[data-theme="dark"] #bnav{background:linear-gradient(180deg,rgba(26,29,34,.9
 
 /* a body ne takarja el a fix háttérjelenetet */
 html{background:#08090b}html:not([data-theme="dark"]){background:#c9cdd3}body{background:transparent!important}
+
+/* Autóim */
+.car{border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:10px;background:var(--card2);box-shadow:var(--well)}
+.car.on{border-color:var(--ac);box-shadow:var(--well),0 0 0 2px rgba(255,167,38,.2)}
+.car.edit{background:transparent;box-shadow:none}
+.car-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.car-t b{font-size:15px}
+.car-s{font-size:13px;color:var(--mu);margin-top:4px;line-height:1.5}.car-s b{color:var(--tx)}
+.stars{color:var(--ac);letter-spacing:1px;text-shadow:0 0 6px var(--lcdGlow)}
+.starpick{display:flex;gap:6px}.starpick button{border:0;background:none;font-size:30px;line-height:1;color:var(--line);cursor:pointer;padding:2px}
+.starpick button.on{color:var(--ac);text-shadow:0 0 10px var(--lcdGlow)}
+.chip.sm{font-size:12px;padding:4px 9px;cursor:default}
+.exp{border-top:1px dashed var(--line);padding-top:10px}
+.carbar{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 12px}
+.carbar small{display:block;color:var(--mu);font-size:12px}.carbar b{font-size:14.5px}
+.carbar::before,.carbar h3::before{display:none}
+.inp select{background:var(--card2)}
+#bnav button{font-size:11.5px}
