@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.3';
+  var APP_VERSION = '0.3.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
