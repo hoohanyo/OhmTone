@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.9.2';
+  var APP_VERSION = '0.9.3';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -699,12 +699,19 @@
       var inModel = G.fModel ? inMake.filter(function (c) { return c.model === G.fModel; }) : [];
       var yMin = 9999, yMax = 0; inModel.forEach(function (c) { yMin = Math.min(yMin, +c.yFrom); yMax = Math.max(yMax, +(c.yTo || c.yFrom)); });
       var sel = function (k, ph, opts, cur, dis) { return '<div class="fld"><div class="inp"><select data-gf="' + k + '"' + (dis ? ' disabled' : '') + '><option value="">' + ph + '</option>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div></div>'; };
+      var withCounts = function (names, cnts) {
+        Object.keys(cnts).forEach(function (k) { if (names.indexOf(k) < 0) names = names.concat([k]); });
+        var has = names.filter(function (k) { return cnts[k]; }).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+        var rest = names.filter(function (k) { return !cnts[k]; });
+        return has.map(function (k) { return [k, k + ' (' + cnts[k] + ')']; }).concat(rest.map(function (k) { return [k, k]; }));
+      };
       var srt = function (o) { return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }); };
-      var years = []; if (inModel.length) for (var yy = yMax; yy >= yMin; yy--) years.push([yy, String(yy)]);
+      if (!inModel.length) { yMin = 1960; yMax = new Date().getFullYear() + 1; }
+      var years = []; if (G.fModel) for (var yy = yMax; yy >= yMin; yy--) years.push([yy, String(yy)]);
       var ac = activeCar();
       h += '<div class="filters"><div class="fields f3">' +
-        sel('fMake', T('all_makes'), srt(byMake).map(function (k) { return [k, k + ' (' + byMake[k] + ')']; }), G.fMake) +
-        sel('fModel', T('all_models'), srt(byModel).map(function (k) { return [k, k + ' (' + byModel[k] + ')']; }), G.fModel, !G.fMake) +
+        sel('fMake', T('all_makes'), withCounts(makeList(), byMake), G.fMake) +
+        sel('fModel', T('all_models'), withCounts(G.fMake ? modelList(G.fMake) : [], byModel), G.fModel, !G.fMake) +
         sel('fYear', T('all_years'), years, G.fYear, !G.fModel) + '</div>' +
         '<div class="row mt">' + (ac ? '<button class="btn sm" data-gact="fmine">' + T('f_mine') + '</button>' : '') + ((G.fMake || q) ? '<button class="btn sm" data-gact="fclear">' + T('f_clear') + '</button>' : '') + '</div>' +
         '<div class="inp mt"><input data-gq="1" autocomplete="off" placeholder="' + T('search_ph') + '" value="' + esc(G.q) + '"></div></div>';
