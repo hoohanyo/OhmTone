@@ -120,6 +120,51 @@
     return res;
   }
 
+
+  /* ---------- HANGSZÓRÓK ---------- */
+  // jellemző (tájékoztató) méretek: kivágás mm, beépítési mélység mm, ajánlott felüláteresztő Hz (mélyládával / nélküle)
+  var SPK = [
+    { id: '87', cm: '8,7', inch: '3,5"', cut: [78], depth: [35, 45], hpf: [150, 120] },
+    { id: '100', cm: '10', inch: '4"', cut: [93], depth: [40, 55], hpf: [120, 100] },
+    { id: '130', cm: '13', inch: '5,25"', cut: [118], depth: [45, 60], hpf: [90, 70] },
+    { id: '165', cm: '16,5', inch: '6,5"', cut: [142], depth: [55, 70], hpf: [80, 50] },
+    { id: '200', cm: '20', inch: '8"', cut: [184], depth: [75, 95], hpf: [60, 40] },
+    { id: '4x6', cm: '10×15', inch: '4×6"', cut: [90, 140], depth: [45, 55], hpf: [120, 100] },
+    { id: '5x7', cm: '13×18', inch: '5×7"', cut: [115, 165], depth: [55, 65], hpf: [90, 70] },
+    { id: '6x9', cm: '15×23', inch: '6×9"', cut: [150, 222], depth: [75, 95], hpf: [70, 45] }
+  ];
+  function spkById(id) { for (var i = 0; i < SPK.length; i++) if (SPK[i].id === id) return SPK[i]; return null; }
+  // p: size, depth (szabad mélység mm), hole (mért kerek lyuk mm)
+  function spkFit(p) {
+    var z = spkById(p.size); if (!z) return { err: 'e_missing' };
+    var r = { z: z };
+    if (p.depth > 0) {
+      if (p.depth >= z.depth[1]) r.fit = 'ok';
+      else if (p.depth >= z.depth[0]) r.fit = 'slim';
+      else { r.fit = 'no'; r.spacer = Math.ceil((z.depth[0] - p.depth) / 5) * 5; }
+    }
+    if (p.hole > 0) {
+      var c = z.cut[0];
+      r.holeOk = z.cut.length === 1 ? p.hole >= c - 3 && p.hole <= c + 12 : null;
+      r.holeBig = z.cut.length === 1 && p.hole > c + 12;
+      r.fits = SPK.filter(function (q) { return q.cut.length === 1 && q.cut[0] <= p.hole + 3 && q.cut[0] >= p.hole - 30; }).map(function (q) { return q.id; });
+    }
+    return r;
+  }
+  // p: sens (dB/1W/1m), rms (W, hangszóró), pw (W, csatornánként), size, sub (bool), src 'hu'|'amp'
+  function spkPower(p) {
+    var z = spkById(p.size); if (!z) return { err: 'e_missing' };
+    var r = { z: z, hpf: p.sub ? z.hpf[0] : z.hpf[1] };
+    if (p.sens > 0 && p.pw > 0) {
+      var pe = p.rms > 0 ? Math.min(p.pw, p.rms) : p.pw;
+      r.spl1 = p.sens + 10 * Math.log10(pe);
+      r.spl2 = r.spl1 + 3;
+    }
+    if (p.rms > 0 && p.pw > 0) r.ratio = p.pw / p.rms;
+    if (p.src === 'hu' && p.sens > 0) r.quiet = p.sens < 88;
+    return r;
+  }
+
   /* ---------- IMPEDANCIA ---------- */
   function ser(arr) { return arr.reduce(function (a, b) { return a + b; }, 0); }
   function par(arr) { return 1 / arr.reduce(function (a, b) { return a + 1 / b; }, 0); }
@@ -242,6 +287,6 @@
   var api = { sealed: sealed, sealedFromVb: sealedFromVb, sealedResp: sealedResp, ventedSuggest: ventedSuggest,
     ventedResp: ventedResp, vented: vented, findF3: findF3, port: port, boxDims: boxDims, impedance: impedance,
     ampMatch: ampMatch, powerWire: powerWire, crossover: crossover, nearestE12: nearestE12, timeAlign: timeAlign,
-    gain: gain, CABLES: CABLES, FUSES: FUSES, round: round };
+    gain: gain, SPK: SPK, spkFit: spkFit, spkPower: spkPower, CABLES: CABLES, FUSES: FUSES, round: round };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HCalc = api;
 })(this);

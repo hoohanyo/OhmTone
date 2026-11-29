@@ -42,8 +42,8 @@ main{max-width:760px;margin:0 auto;padding:14px 12px 20px}
 
 /* cards */
 .hello{margin:2px 2px 14px;color:var(--mu);font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-@media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tool{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 12px;text-align:left;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;min-height:118px;transition:transform .12s}
 .tool:active{transform:scale(.97)}
 .tool .ti{width:38px;height:38px;border-radius:11px;background:var(--ac2);color:var(--ac);display:grid;place-items:center}
@@ -158,25 +158,13 @@ html[data-theme="dark"]{
   --well:inset 0 2px 6px rgba(0,0,0,.75),inset 0 -1px 0 rgba(255,255,255,.04);
 }
 html,body{background:var(--bg)}
-/* háttér: sötétben karbonszövet borostyán fénnyel, világosban szálcsiszolt alumínium */
+/* háttér: autóhifis jelenet (bg.svg) fixen az app mögött, főoldalon élénkebb */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(120% 60% at 50% -10%,rgba(255,255,255,.55),transparent 60%),
-    repeating-linear-gradient(0deg,rgba(255,255,255,.22) 0 1px,rgba(0,0,0,.025) 1px 2px,transparent 2px 3px),
-    linear-gradient(180deg,#d8dbe0,#b9bec6)}
-html[data-theme="dark"] body::before{
-  background:
-    radial-gradient(90% 55% at 50% -5%,rgba(255,150,20,.20),transparent 62%),
-    radial-gradient(70% 45% at 100% 110%,rgba(255,120,0,.10),transparent 60%),
-    radial-gradient(140% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%),
-    linear-gradient(27deg,#141519 5px,transparent 5px) 0 5px,
-    linear-gradient(207deg,#141519 5px,transparent 5px) 10px 0,
-    linear-gradient(27deg,#1d1f24 5px,transparent 5px) 0 10px,
-    linear-gradient(207deg,#1d1f24 5px,transparent 5px) 10px 5px,
-    linear-gradient(90deg,#17191d 10px,transparent 10px),
-    linear-gradient(#18191e 25%,#15161a 25%,#15161a 50%,transparent 50%,transparent 75%,#1f2126 75%,#1f2126);
-  background-color:#121317;
-  background-size:100% 100%,100% 100%,100% 100%,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px,20px 20px}
+  background:linear-gradient(180deg,rgba(226,229,234,.80),rgba(205,209,215,.92)),url(bg.svg) center top/cover no-repeat,#c9cdd3}
+html[data-theme="dark"] body::before{background:linear-gradient(180deg,rgba(7,8,10,.42),rgba(7,8,10,.68) 60%,rgba(7,8,10,.8)),url(bg.svg) center top/cover no-repeat,#08090b}
+html[data-theme="dark"] body.home::before{background:linear-gradient(180deg,rgba(7,8,10,.08),rgba(7,8,10,.4) 45%,rgba(7,8,10,.7)),url(bg.svg) center top/cover no-repeat,#08090b}
+body.home::before{background:linear-gradient(180deg,rgba(226,229,234,.55),rgba(210,214,220,.85) 50%,rgba(205,209,215,.93)),url(bg.svg) center top/cover no-repeat,#c9cdd3}
+html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dark"] .soon{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 
 /* fejléc: fejegység-kijelző hatás */
 #top{background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(225,228,233,.85));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
@@ -190,9 +178,9 @@ html[data-theme="dark"] #top{background:linear-gradient(180deg,rgba(28,31,37,.92
 .lang-btn{text-shadow:0 0 8px var(--lcdGlow)}
 
 /* kártyák: fém keret, emelt 3D */
-.card,.tool,.soon,.hero{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 40%),var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
-html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dark"] .soon,html[data-theme="dark"] .hero{
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 45%),rgba(20,23,28,.94);border-color:#262b33}
+.card,.tool,.soon{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 40%),var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dark"] .soon{
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 45%),rgba(20,23,28,.86);border-color:#262b33}
 .card h3{letter-spacing:.2px}
 .card h3::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--lcdGlow),0 0 2px var(--ac);flex:none}
 
@@ -205,26 +193,30 @@ html[data-theme="dark"] .card,html[data-theme="dark"] .tool,html[data-theme="dar
 .tool::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.14),transparent 55%);opacity:var(--glare,0);transition:opacity .2s}
 .soon{border-style:dashed}
 
-/* hero: 3D mélysugárzó */
-.hero{display:flex;align-items:center;gap:14px;border-radius:20px;padding:16px;margin-bottom:14px;overflow:hidden}
-.hero .htx{flex:1;min-width:0}
-.hero .htx b{display:block;font-size:22px;font-weight:800;letter-spacing:.3px}
-.hero .htx span{color:var(--mu);font-size:13.5px}
-.woofer{--s:112px;width:var(--s);height:var(--s);flex:none;border-radius:50%;position:relative;
-  background:radial-gradient(circle,#2a2d33 0 61%,#0c0d10 62% 66%,#3a3e46 67% 70%,#16181c 71% 100%);
-  box-shadow:0 0 0 4px #1c1e22,0 0 0 6px #555b65,0 0 0 8px #1a1c20,0 10px 22px rgba(0,0,0,.6),0 0 30px rgba(255,160,30,.18)}
-.woofer::before{content:"";position:absolute;inset:14%;border-radius:50%;
-  background:radial-gradient(circle at 40% 35%,#4a4f58,#1d1f24 55%,#0d0e11 100%);box-shadow:inset 0 3px 6px rgba(255,255,255,.12),inset 0 -6px 10px rgba(0,0,0,.6)}
-.woofer::after{content:"";position:absolute;inset:36%;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#ffd27a,#f59e0b 45%,#8a4b00 100%);box-shadow:0 0 16px rgba(255,165,40,.6),inset 0 -3px 5px rgba(0,0,0,.4)}
-.woofer i{position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(255,167,38,.35);animation:wave 2.4s ease-out infinite;opacity:0}
-.woofer i:nth-child(2){animation-delay:1.2s}
-.woofer.thump{animation:thump 1.2s ease-in-out infinite}
-@keyframes thump{0%,100%{transform:scale(1)}8%{transform:scale(1.045)}16%{transform:scale(.99)}}
-@keyframes wave{0%{transform:scale(.85);opacity:.7}100%{transform:scale(1.35);opacity:0}}
-.vu{display:flex;gap:3px;align-items:flex-end;height:20px;margin-top:8px}
-.vu u{width:5px;border-radius:2px;background:linear-gradient(0deg,#22c55e,#facc15 60%,#f97316);text-decoration:none;animation:vu 1s ease-in-out infinite alternate;box-shadow:0 0 6px rgba(250,204,21,.35)}
-@keyframes vu{0%{height:20%}100%{height:100%}}
+/* hero: autórádió-előlap kijelzővel */
+.hu{display:flex;gap:10px;align-items:stretch;border-radius:18px;padding:11px;margin:4px 0 14px;
+  background:linear-gradient(180deg,#3a3e46,#1b1d22 40%,#111216);border:1px solid #000;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 18px 30px -12px rgba(0,0,0,.85),0 0 0 1px #2c3038}
+.hu .knob{width:44px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:4px 0;flex:none}
+.hu .knob i{width:40px;height:40px;border-radius:50%;background:conic-gradient(from 0deg,#5a5f68,#2a2d33,#5a5f68,#2a2d33,#5a5f68);box-shadow:inset 0 0 0 4px #1a1c20,0 3px 6px rgba(0,0,0,.6)}
+.hu .knob small{font-size:9.5px;color:#8f98a6;letter-spacing:1px}
+.hu .knob u{width:28px;height:14px;border-radius:5px;background:linear-gradient(180deg,#2c2f35,#17191c);border:1px solid #000}
+.lcd{flex:1;min-width:0;border-radius:10px;background:linear-gradient(180deg,#1a1105,#0c0802);border:1px solid #3d2a08;box-shadow:inset 0 3px 12px rgba(0,0,0,.9);padding:10px 12px 8px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.lcd .l1{display:flex;justify-content:space-between;font-size:10px;font-weight:600;color:#b9893a;letter-spacing:1px;text-transform:uppercase}
+.lcd .l2{font-size:30px;line-height:1.05;font-weight:800;letter-spacing:4px;color:#ffb43a;text-shadow:0 0 12px rgba(255,170,40,.7),0 0 2px #ffb43a}
+.lcd .l3{font-size:11.5px;color:#c9a26a;line-height:1.3}
+.spec{display:flex;align-items:flex-end;gap:2px;height:30px;margin-top:2px}
+.spec u{flex:1;border-radius:2px 2px 0 0;text-decoration:none;background:linear-gradient(0deg,#ff7a00,#ffb43a 60%,#ffe2a8);box-shadow:0 0 6px rgba(255,150,30,.45);animation:vu 1s ease-in-out infinite alternate;transform-origin:bottom}
+@keyframes vu{0%{height:15%}100%{height:100%}}
+
+/* eszközcsempék: egyforma magasság, ikon mindig balra, középre igazítva */
+.grid .tool{min-width:0;flex-direction:row;align-items:center;gap:11px;min-height:0;height:78px;padding:11px 12px}
+.grid .tool .ti{flex:none;width:40px;height:40px}
+.grid .tool .tt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.grid .tool b{font-size:14.5px;line-height:1.15}
+.grid .tool span.tt span{font-size:12px;line-height:1.25;color:var(--mu);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.grid .tool.new .ti::after{content:"";position:absolute}
+.tool .badge{position:absolute;top:-8px;right:10px;box-shadow:0 0 10px rgba(255,160,30,.6);font-size:9.5px;font-weight:700;letter-spacing:.5px;padding:2px 6px;border-radius:8px;background:var(--ac);color:var(--acTx)}
 
 /* bemenetek: süllyesztett */
 .inp{background:var(--card2);box-shadow:var(--well);border-color:var(--line)}
@@ -270,7 +262,7 @@ html[data-theme="dark"] #bnav{background:linear-gradient(180deg,rgba(26,29,34,.9
 
 /* splash */
 #splash{background:radial-gradient(60% 45% at 50% 45%,rgba(255,150,20,.18),transparent 70%),#0b0c0f}
-.sp-logo{animation:thump 1.2s ease-in-out infinite}
+.sp-logo{animation:pulse 1.2s ease-in-out infinite}
 .sp-name{letter-spacing:1px;text-shadow:0 0 18px rgba(255,170,40,.45)}
 
-@media (prefers-reduced-motion:reduce){.woofer.thump,.woofer i,.vu u,.sp-logo,.tool{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.spec u,.sp-logo,.tool{animation:none!important;transition:none!important}}
