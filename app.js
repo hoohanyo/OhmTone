@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.8';
+  var APP_VERSION = '0.9';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -23,6 +23,11 @@
     spk: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
     car: '<path d="M5 16.5V12l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4.5"/><path d="M3.5 16.5h17v2h-17z"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/><path d="M5 12h14"/>',
     door: '<path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M3 21h18"/><circle cx="12" cy="13" r="3.2"/><path d="M8 7h8"/>',
+    route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/>',
+    bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    warn: '<path d="M12 3L2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
@@ -41,6 +46,7 @@
     box: { type: 'sealed', fs: '', qts: '', vas: '', sd: '', xmax: '', disp: '', n: '1', qtc: '0.8', sMode: 'qtc', vbS: '', vbV: '', fbV: '',
       shape: 'round', pd: '10', pw: '5', ph: '25', np: '1', cabin: 'none', H: '380', D: '400', t: '18', brace: '0', dbl: false },
     spk: { size: '165', pos: 'front', depth: '', ring: '', hole: '', stype: 'comp', sens: '', rms: '', src: 'hu', pw: '18', sub: '1' },
+    guide: { done: {}, open: 0 },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
     amp: { ampRms: '', spkRms: '', n: '1' },
@@ -247,6 +253,36 @@
     svgEl.addEventListener('pointerdown', show); svgEl.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'mouse') show(e); });
   }
 
+
+
+  /* ===== LÉPÉSRŐL LÉPÉSRE KALAUZ ===== */
+  function guideData() { var G2 = window.TGUIDE || {}; return G2[S.lang] || G2.hu || []; }
+  function guideProg() {
+    var d = guideData(), st = S.c.guide, n = 0, t = 0;
+    d.forEach(function (sec, i) { sec.c.forEach(function (x, j) { t++; if (st.done[i + '-' + j]) n++; }); });
+    return { n: n, t: t, pct: t ? Math.round(n / t * 100) : 0 };
+  }
+  var KIND_IC = { tip: 'bulb', trick: 'spark', idea: 'star', warn: 'warn' };
+  CALCS.guide = {
+    ic: 'route', hidden: true,
+    form: function (s) {
+      var d = guideData(), pr = guideProg();
+      var h = '<p class="intro">' + T('guide_intro') + '</p><div class="card"><div class="row" style="justify-content:space-between"><b>' + T('guide_prog', { n: pr.n, t: pr.t }) + '</b><span class="tag">' + pr.pct + '%</span></div><div class="bar"><i style="width:' + pr.pct + '%"></i></div></div>';
+      d.forEach(function (sec, i) {
+        var dn = sec.c.filter(function (x, j) { return s.done[i + '-' + j]; }).length, all = dn === sec.c.length, open = s.open === i;
+        h += '<div class="card gstep' + (open ? ' open' : '') + (all ? ' done' : '') + '"><button class="ghead" data-gopen="' + i + '" aria-expanded="' + open + '"><span class="gnum">' + (all ? '✓' : (i + 1)) + '</span><span class="gtt"><b>' + esc(sec.t) + '</b><small>' + dn + ' / ' + sec.c.length + ' ' + T('guide_done') + '</small></span><span class="gchev"></span></button>';
+        if (open) {
+          h += '<p class="intro" style="margin:10px 0">' + sec.d + '</p><div class="gchecks">' + sec.c.map(function (x, j) { var k = i + '-' + j; return '<label class="chk gchk"><input type="checkbox" data-gk="' + k + '"' + (s.done[k] ? ' checked' : '') + '> <span>' + x + '</span></label>'; }).join('') + '</div>';
+          h += sec.tips.map(function (tp) { return '<div class="gtip ' + tp[0] + '"><span class="gk">' + ic(KIND_IC[tp[0]]) + T('k_' + tp[0]) + '</span><div>' + tp[1] + '</div></div>'; }).join('');
+          if (sec.links.length) h += '<div class="hint mt">' + T('guide_tools') + '</div><div class="row mt">' + sec.links.map(function (l) { return l === 'garage' ? '<button class="btn sm" data-tab="garage">' + T('nav_garage') + ' →</button>' : '<button class="btn sm" data-open="' + l + '">' + T(l + '_name') + ' →</button>'; }).join('') + '</div>';
+        }
+        h += '</div>';
+      });
+      h += '<div class="row mt"><button class="btn sm" data-act="greset">' + T('guide_reset') + '</button></div>';
+      return h;
+    },
+    out: function () {}
+  };
 
   /* ===== HANGSZÓRÓK ===== */
   function sizeLbl(z) { return z.cm.replace(',', dec()) + ' cm · ' + z.inch.replace(',', dec()); }
@@ -703,8 +739,8 @@
     curId = null; setHeader('Tunify', T('app_sub'), false);
     var bars = [38, 62, 80, 92, 85, 70, 76, 60, 52, 58, 66, 48, 40, 46, 36, 30, 26, 22];
     mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span>' + APP_VERSION + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + (activeCar() ? T('lcd_car', { n: esc(carName(activeCar())) }) : T('hello')) + '</div><div class="spec" aria-hidden="true">' +
-      bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div><div class="grid">' +
-      Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
+      bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() + '<div class="grid">' +
+      Object.keys(CALCS).filter(function (k) { return !CALCS[k].hidden; }).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
       '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
   }
   function viewCalc(id) {
@@ -771,6 +807,8 @@
       else { G.exp[gt.parentNode.dataset.gseg] = gt.dataset.v; viewGarage(true); }
       return;
     }
+    var go_ = e.target.closest('[data-gopen]');
+    if (go_ && curId === 'guide') { var gs = cur(), gi = +go_.dataset.gopen; gs.open = gs.open === gi ? -1 : gi; save(); var yy0 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy0); var el0 = $('.gstep.open'); if (el0 && el0.getBoundingClientRect().top < 60) el0.scrollIntoView({ block: 'start' }); return; }
     var lb = e.target.closest('#langBtn,[data-lang]');
     if (lb) { if (lb.id === 'langBtn') { var m = $('#langMenu'); m.hidden = !m.hidden; lb.setAttribute('aria-expanded', String(!m.hidden)); } else setLang(lb.dataset.lang); return; }
     if (!$('#langMenu').hidden) closeLang();
@@ -787,6 +825,10 @@
       var c = CALCS[curId];
       if (c.exampleFn) c.exampleFn(cur()); else Object.keys(c.example).forEach(function (k) { cur()[k] = toIn(c.example[k]); });
       save(); viewCalc(curId); return;
+    }
+    if (t.dataset.act === 'greset') {
+      if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
+      S.c.guide = { done: {}, open: 0 }; save(); viewCalc('guide'); return;
     }
     if (t.dataset.act === 'fillcar') {
       var ac = activeCar(), sp = cur(); if (!ac) return;
@@ -811,7 +853,7 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
-  document.addEventListener('change', function (e) { var t = e.target; if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (t.dataset.g === 'make') { var ml = $('#models'); if (ml) ml.innerHTML = modelOpts(t.value); } return; }
@@ -839,7 +881,7 @@
   document.addEventListener('pointerout', untilt);
   document.addEventListener('pointercancel', untilt);
   window.addEventListener('scroll', function () { $$('.tool').forEach(function (el) { el.style.transform = ''; el.style.setProperty('--glare', '0'); }); }, { passive: true });
-  window.addEventListener('popstate', function () { if (curId) go(tab); });
+  window.addEventListener('popstate', function (e) { if (e.state && e.state.calc && CALCS[e.state.calc]) viewCalc(e.state.calc); else if (curId) go(tab); });
 
   /* ---------- indulás ---------- */
   load(); applyTheme(); applyLang();

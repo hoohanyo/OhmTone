@@ -1,7 +1,7 @@
 /* Tunify – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
 window.HI18N = {
 hu: {
-  _loc: 'hu-HU', _name: 'Magyar',
+  _loc: 'hu-HU', _name: 'Magyar', guide_name: 'Lépésről lépésre', guide_desc: 'A vásárlástól a beépítésig: teendők, tippek, trükkök', guide_intro: 'Kilenc szakaszban végigvezetlek a tervezéstől a beállításig. Pipáld ki, amivel megvagy: az app megjegyzi, hol tartasz.', guide_prog: '{n} / {t} teendő kész', guide_done: 'kész', k_tip: 'Tipp', k_trick: 'Trükk', k_idea: 'Ötlet', k_warn: 'Vigyázz', guide_reset: 'Haladás törlése', guide_tools: 'Hasznos eszközök ehhez a lépéshez:',
   f_falt: 'Adapterrel ez is befér (elöl)', f_ralt: 'Adapterrel ez is befér (hátul)', f_ring: 'Adaptergyűrű vastagsága',
   with_adapter: 'adapterrel', ring_short: 'gyűrű', f_ring_spk: 'Adaptergyűrű vastagsága (ha van)',
   with_ring: 'A gyűrűvel együtt {mm} mm szabad mélységgel számolok.', fill_factory: 'Gyári méret', fill_adapter: 'Adapterrel',
@@ -200,7 +200,7 @@ hu: {
 },
 
 de: {
-  _loc: 'de-DE', _name: 'Deutsch',
+  _loc: 'de-DE', _name: 'Deutsch', guide_name: 'Schritt für Schritt', guide_desc: 'Vom Kauf bis zum Einbau: Aufgaben, Tipps, Tricks', guide_intro: 'In neun Abschnitten führe ich dich von der Planung bis zur Einstellung. Hake ab, was erledigt ist: Die App merkt sich, wo du stehst.', guide_prog: '{n} / {t} Aufgaben erledigt', guide_done: 'erledigt', k_tip: 'Tipp', k_trick: 'Trick', k_idea: 'Idee', k_warn: 'Achtung', guide_reset: 'Fortschritt löschen', guide_tools: 'Passende Werkzeuge für diesen Schritt:',
   f_falt: 'Mit Adapter passt auch (vorne)', f_ralt: 'Mit Adapter passt auch (hinten)', f_ring: 'Stärke des Adapterrings',
   with_adapter: 'mit Adapter', ring_short: 'Ring', f_ring_spk: 'Stärke des Adapterrings (falls vorhanden)',
   with_ring: 'Mit dem Ring rechne ich mit {mm} mm freier Tiefe.', fill_factory: 'Serienmaß', fill_adapter: 'Mit Adapter',
@@ -391,7 +391,7 @@ de: {
 },
 
 en: {
-  _loc: 'en-GB', _name: 'English',
+  _loc: 'en-GB', _name: 'English', guide_name: 'Step by step', guide_desc: 'From buying to fitting: tasks, tips and tricks', guide_intro: 'Nine stages take you from planning to tuning. Tick off what you have done: the app remembers where you are.', guide_prog: '{n} / {t} tasks done', guide_done: 'done', k_tip: 'Tip', k_trick: 'Trick', k_idea: 'Idea', k_warn: 'Careful', guide_reset: 'Clear progress', guide_tools: 'Useful tools for this step:',
   f_falt: 'Also fits with adapter (front)', f_ralt: 'Also fits with adapter (rear)', f_ring: 'Adapter ring thickness',
   with_adapter: 'with adapter', ring_short: 'ring', f_ring_spk: 'Adapter ring thickness (if any)',
   with_ring: 'Including the ring, I\'m working with {mm} mm of free depth.', fill_factory: 'Factory size', fill_adapter: 'With adapter',
