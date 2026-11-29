@@ -1,6 +1,6 @@
 {
-  "name": "Hangtér",
-  "short_name": "Hangtér",
+  "name": "Tunify",
+  "short_name": "Tunify",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

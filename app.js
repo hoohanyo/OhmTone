@@ -1,8 +1,8 @@
-/* Hangtér – autóhifi tervező · felület */
+/* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.2.1';
-  var KEY = 'hangter.v1';
+  var APP_VERSION = '0.3';
+  var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
   /* ---------- ikonok (vonalas, 24×24) ---------- */
@@ -53,7 +53,7 @@
   }
   function load() {
     var d = null;
-    try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
+    try { d = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || 'null'); } catch (e) { d = null; }
     S = { theme: (d && d.theme) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
       lang: (d && LANGS.indexOf(d.lang) > -1) ? d.lang : detectLang(), c: {} };
     Object.keys(DEF).forEach(function (k) { S.c[k] = Object.assign(clone(DEF[k]), d && d.c && d.c[k] ? d.c[k] : {}); });
@@ -412,18 +412,18 @@
 
   /* ---------- nézetek ---------- */
   var tab = 'tools';
-  function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; }
+  function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; $('#today').hidden = !!back; }
   function mount(html) { var v = $('#view'); v.innerHTML = html; v.classList.remove('view-in'); void v.offsetWidth; v.classList.add('view-in'); window.scrollTo(0, 0); }
 
   function viewTools() {
-    curId = null; setHeader('Hangtér', T('app_sub'), false);
+    curId = null; setHeader('Tunify', T('app_sub'), false);
     mount('<p class="hello">' + T('hello') + '</p><div class="grid">' +
       Object.keys(CALCS).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '"><span class="ti">' + ic(c.ic) + '</span><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></button>'; }).join('') +
-      '</div><div class="soon">' + T('soon') + '</div><div class="ver">Hangtér ' + APP_VERSION + ' · ' + T('credit') + '</div>');
+      '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · ' + T('credit') + '</div>');
   }
   function viewCalc(id) {
     curId = id; var c = CALCS[id];
-    setHeader(T(id + '_name'), 'Hangtér', true);
+    setHeader(T(id + '_name'), 'Tunify', true);
     mount(c.form(cur()));
     c.out(cur());
   }
@@ -433,11 +433,10 @@
   }
   function viewSettings() {
     curId = null; setHeader(T('set_title'), '', false);
-    mount('<div class="card"><h3>' + T('set_lang') + '</h3><div class="seg" data-lang-seg>' + LANGS.map(function (l) { return '<button data-v="' + l + '"' + (S.lang === l ? ' class="on"' : '') + '>' + L[l]._name + '</button>'; }).join('') + '</div></div>' +
-      '<div class="card"><h3>' + T('set_look') + '</h3><div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>' + T('light') + '</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>' + T('dark') + '</button></div></div>' +
+    mount('<div class="card"><h3>' + T('set_look') + '</h3><div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>' + T('light') + '</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>' + T('dark') + '</button></div></div>' +
       '<div class="card"><h3>' + T('set_data') + '</h3><p class="intro" style="margin:0 0 10px">' + T('set_data_txt') + '</p><button class="btn" data-act="reset"><span style="display:inline-block;width:16px;vertical-align:-3px">' + ic('trash') + '</span> ' + T('btn_reset') + '</button></div>' +
       '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0">' + T('about_txt') + '</p></div>' +
-      '<div class="ver">Hangtér ' + APP_VERSION + '<br>' + T('credit') + '</div>');
+      '<div class="ver">Tunify ' + APP_VERSION + '<br>' + T('credit') + '</div>');
   }
   function go(t) {
     tab = t;
@@ -453,24 +452,41 @@
   }
   function applyLang() {
     document.documentElement.lang = S.lang;
-    document.title = 'Hangtér – ' + T('app_sub');
+    document.title = 'Tunify – ' + T('app_sub');
     $$('#bnav [data-tab]').forEach(function (b) { b.querySelector('.nl').textContent = T({ tools: 'nav_tools', help: 'nav_help', settings: 'nav_set' }[b.dataset.tab]); });
     var sp = $('#splash .sp-sub'); if (sp) sp.textContent = T('app_sub');
+    $('#langBtn').textContent = S.lang.toUpperCase();
+    $('#langMenu').innerHTML = LANGS.map(function (l) { return '<button data-lang="' + l + '"' + (S.lang === l ? ' class="on"' : '') + '><b>' + l.toUpperCase() + '</b>' + L[l]._name + '</button>'; }).join('');
+    showDate();
   }
+  function showDate() {
+    var d = new Date(), loc = T('_loc');
+    var wd = d.toLocaleDateString(loc, { weekday: 'long' });
+    var dt = S.lang === 'hu' ? d.getFullYear() + '. ' + d.toLocaleDateString(loc, { month: 'long' }) + ' ' + d.getDate() + '.'
+      : d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' });
+    $('#today').innerHTML = '<span>' + esc(wd) + '</span><span>' + esc(dt) + '</span>';
+  }
+  function setLang(l) {
+    S.lang = l; save(); applyLang(); closeLang();
+    if (curId) { var y = window.scrollY; viewCalc(curId); window.scrollTo(0, y); } else go(tab);
+  }
+  function closeLang() { $('#langMenu').hidden = true; $('#langBtn').setAttribute('aria-expanded', 'false'); }
 
   /* ---------- események ---------- */
   function openCalc(id) { history.pushState({ calc: id }, ''); viewCalc(id); }
   function toIn(v) { return typeof v === 'number' ? String(v) : v; }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-open],[data-tab],[data-seg] [data-v],[data-theme-seg] [data-v],[data-lang-seg] [data-v],[data-act],[data-sel],#back,#themeBtn');
+    var lb = e.target.closest('#langBtn,[data-lang]');
+    if (lb) { if (lb.id === 'langBtn') { var m = $('#langMenu'); m.hidden = !m.hidden; lb.setAttribute('aria-expanded', String(!m.hidden)); } else setLang(lb.dataset.lang); return; }
+    if (!$('#langMenu').hidden) closeLang();
+    var t = e.target.closest('[data-open],[data-tab],[data-seg] [data-v],[data-theme-seg] [data-v],[data-act],[data-sel],#back,#themeBtn');
     if (!t) return;
     if (t.dataset.open) { openCalc(t.dataset.open); return; }
     if (t.dataset.tab) { if (curId) history.back(); go(t.dataset.tab); return; }
     if (t.id === 'back') { history.back(); return; }
     if (t.id === 'themeBtn') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (tab === 'settings' && !curId) viewSettings(); else if (curId === 'box') CALCS.box.out(cur()); return; }
     if (t.parentNode.hasAttribute('data-theme-seg')) { S.theme = t.dataset.v; save(); applyTheme(); viewSettings(); return; }
-    if (t.parentNode.hasAttribute('data-lang-seg')) { S.lang = t.dataset.v; save(); applyLang(); viewSettings(); return; }
-    if (t.dataset.sel !== undefined) { cur().sel = +t.dataset.sel; save(); CALCS[curId].out(cur()); return; }
+        if (t.dataset.sel !== undefined) { cur().sel = +t.dataset.sel; save(); CALCS[curId].out(cur()); return; }
     if (t.dataset.act === 'example') {
       var c = CALCS[curId];
       if (c.exampleFn) c.exampleFn(cur()); else Object.keys(c.example).forEach(function (k) { cur()[k] = toIn(c.example[k]); });
@@ -508,7 +524,8 @@
   $('#back').innerHTML = ic('back');
   $$('#bnav .ni').forEach(function (n) { n.innerHTML = ic(n.dataset.ic); });
   go('tools');
+  setInterval(showDate, 60000);
   setTimeout(function () { $('#splash').classList.add('out'); setTimeout(function () { $('#splash').remove(); }, 400); }, 700);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
-  window.__hangter = { CALCS: CALCS, S: function () { return S; } };
+  window.__tunify = { CALCS: CALCS, S: function () { return S; } };
 })();

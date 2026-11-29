@@ -1,4 +1,4 @@
-/* Hangtér – autóhifi tervező · számítási motor
+/* Tunify – autóhifi tervező · számítási motor
    Minden függvény tiszta: bemenet → eredmény objektum. Mértékegységek: metrikus. */
 (function (root) {
   'use strict';

@@ -1,4 +1,4 @@
-/* Hangtér – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
+/* Tunify – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
 window.HI18N = {
 hu: {
   _loc: 'hu-HU', _name: 'Magyar', credit: 'Készült a Claude segítségével',
