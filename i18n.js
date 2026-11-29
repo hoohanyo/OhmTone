@@ -1,7 +1,7 @@
 /* Tunify – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
 window.HI18N = {
 hu: {
-  _loc: 'hu-HU', _name: 'Magyar', sh_front: 'Elöl', sh_rear: 'Hátul',
+  _loc: 'hu-HU', _name: 'Magyar', ph_pick: 'válassz vagy írd be', sh_front: 'Elöl', sh_rear: 'Hátul',
   nav_garage: 'Autóim', garage_sub: 'saját autók és közösség',
   my_cars: 'Saját autóim', add_car: 'Új autó', no_cars: 'Még nincs autód. Vedd fel egyszer, és a kalkulátorok onnantól az ő adataival dolgoznak.',
   active: 'aktív', make_active: 'Legyen aktív', edit: 'Szerkesztés', share: 'Megosztom', delete: 'Törlés',
@@ -176,7 +176,7 @@ hu: {
 },
 
 de: {
-  _loc: 'de-DE', _name: 'Deutsch', sh_front: 'Vorne', sh_rear: 'Hinten',
+  _loc: 'de-DE', _name: 'Deutsch', ph_pick: 'auswählen oder eingeben', sh_front: 'Vorne', sh_rear: 'Hinten',
   nav_garage: 'Meine Autos', garage_sub: 'eigene Autos und Community',
   my_cars: 'Meine Autos', add_car: 'Neues Auto', no_cars: 'Noch kein Auto. Lege es einmal an, dann rechnen die Rechner mit seinen Daten.',
   active: 'aktiv', make_active: 'Aktiv setzen', edit: 'Bearbeiten', share: 'Teilen', delete: 'Löschen',
@@ -343,7 +343,7 @@ de: {
 },
 
 en: {
-  _loc: 'en-GB', _name: 'English', sh_front: 'Front', sh_rear: 'Rear',
+  _loc: 'en-GB', _name: 'English', ph_pick: 'pick or type', sh_front: 'Front', sh_rear: 'Rear',
   nav_garage: 'My cars', garage_sub: 'your cars and the community',
   my_cars: 'My cars', add_car: 'New car', no_cars: 'No cars yet. Add yours once and the calculators will use its data from then on.',
   active: 'active', make_active: 'Make active', edit: 'Edit', share: 'Share', delete: 'Delete',

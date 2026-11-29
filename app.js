@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.7';
+  var APP_VERSION = '0.7.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -473,6 +473,49 @@
   /* ---------- AUTÓIM: saját autók + közösségi adatbázis ---------- */
   var CFG = window.TUNIFY_CONFIG || {};
   var MAKES = ['Alfa Romeo', 'Audi', 'BMW', 'Citroën', 'Dacia', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Jeep', 'Kia', 'Lada', 'Mazda', 'Mercedes-Benz', 'Mini', 'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Renault', 'Seat', 'Škoda', 'Smart', 'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo'];
+  var MODELS = {
+    'Alfa Romeo': ['145', '146', '147', '156', '159', '166', 'Brera', 'Giulia', 'Giulietta', 'GT', 'MiTo', 'Stelvio', 'Tonale'],
+    'Audi': ['80', '100', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'Q2', 'Q3', 'Q5', 'Q7', 'Q8', 'TT', 'e-tron'],
+    'BMW': ['1 Series', '2 Series', '3 Series', '4 Series', '5 Series', '6 Series', '7 Series', 'X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'Z3', 'Z4', 'i3'],
+    'Citroën': ['Berlingo', 'C1', 'C2', 'C3', 'C3 Aircross', 'C4', 'C4 Picasso', 'C5', 'C5 Aircross', 'Jumpy', 'Saxo', 'Xsara', 'Xsara Picasso'],
+    'Dacia': ['Dokker', 'Duster', 'Jogger', 'Lodgy', 'Logan', 'Sandero', 'Spring'],
+    'Fiat': ['500', '500X', 'Bravo', 'Doblo', 'Ducato', 'Grande Punto', 'Multipla', 'Panda', 'Punto', 'Seicento', 'Stilo', 'Tipo'],
+    'Ford': ['B-Max', 'C-Max', 'EcoSport', 'Fiesta', 'Focus', 'Fusion', 'Galaxy', 'Ka', 'Kuga', 'Mondeo Mk1', 'Mondeo Mk2', 'Mondeo Mk3', 'Mondeo Mk4', 'Mondeo Mk5', 'Puma', 'S-Max', 'Tourneo', 'Transit'],
+    'Honda': ['Accord', 'City', 'Civic', 'CR-V', 'HR-V', 'Jazz'],
+    'Hyundai': ['Accent', 'Getz', 'i10', 'i20', 'i30', 'i40', 'ix20', 'ix35', 'Kona', 'Santa Fe', 'Tucson'],
+    'Jeep': ['Cherokee', 'Compass', 'Grand Cherokee', 'Renegade', 'Wrangler'],
+    'Kia': ['Ceed', 'Niro', 'Picanto', 'Rio', 'Sorento', 'Soul', 'Sportage', 'Stonic', 'Venga', 'XCeed'],
+    'Lada': ['2107', 'Kalina', 'Niva', 'Samara', 'Vesta'],
+    'Mazda': ['2', '3', '5', '6', '323', '626', 'CX-3', 'CX-30', 'CX-5', 'MX-5', 'Premacy'],
+    'Mercedes-Benz': ['A-Class', 'B-Class', 'C-Class', 'E-Class', 'S-Class', 'CLA', 'CLK', 'GLA', 'GLC', 'ML', 'Sprinter', 'Vaneo', 'Vito'],
+    'Mini': ['Clubman', 'Cooper', 'Countryman', 'One'],
+    'Mitsubishi': ['ASX', 'Colt', 'Lancer', 'Outlander', 'Pajero', 'Space Star'],
+    'Nissan': ['Almera', 'Juke', 'Leaf', 'Micra', 'Navara', 'Note', 'Primera', 'Qashqai', 'X-Trail'],
+    'Opel': ['Adam', 'Agila', 'Astra F', 'Astra G', 'Astra H', 'Astra J', 'Astra K', 'Astra L', 'Combo', 'Corsa B', 'Corsa C', 'Corsa D', 'Corsa E', 'Corsa F', 'Crossland', 'Grandland', 'Insignia', 'Meriva', 'Mokka', 'Omega', 'Signum', 'Vectra B', 'Vectra C', 'Zafira'],
+    'Peugeot': ['106', '107', '108', '206', '207', '208', '2008', '306', '307', '308', '3008', '406', '407', '508', '5008', 'Expert', 'Partner'],
+    'Renault': ['Captur', 'Clio', 'Espace', 'Kangoo', 'Laguna', 'Megane', 'Modus', 'Scenic', 'Thalia', 'Trafic', 'Twingo', 'Zoe'],
+    'Seat': ['Alhambra', 'Altea', 'Arona', 'Ateca', 'Cordoba', 'Ibiza', 'Leon', 'Toledo'],
+    'Škoda': ['Citigo', 'Enyaq', 'Fabia I', 'Fabia II', 'Fabia III', 'Fabia IV', 'Felicia', 'Kamiq', 'Karoq', 'Kodiaq', 'Octavia I', 'Octavia II', 'Octavia III', 'Octavia IV', 'Rapid', 'Roomster', 'Scala', 'Superb I', 'Superb II', 'Superb III', 'Yeti'],
+    'Smart': ['ForFour', 'ForTwo'],
+    'Subaru': ['Forester', 'Impreza', 'Legacy', 'Outback', 'XV'],
+    'Suzuki': ['Alto', 'Baleno', 'Ignis', 'Jimny', 'Liana', 'S-Cross', 'Splash', 'Swift', 'SX4', 'Vitara', 'Wagon R+'],
+    'Tesla': ['Model 3', 'Model S', 'Model X', 'Model Y'],
+    'Toyota': ['Auris', 'Avensis', 'Aygo', 'C-HR', 'Corolla', 'Land Cruiser', 'Prius', 'RAV4', 'Yaris'],
+    'Volkswagen': ['Arteon', 'Bora', 'Caddy', 'Golf III', 'Golf IV', 'Golf V', 'Golf VI', 'Golf VII', 'Golf VIII', 'Jetta', 'Passat B5', 'Passat B6', 'Passat B7', 'Passat B8', 'Polo', 'Sharan', 'T-Roc', 'Tiguan', 'Touareg', 'Touran', 'Transporter', 'Up'],
+    'Volvo': ['C30', 'S40', 'S60', 'S80', 'V40', 'V50', 'V60', 'V70', 'XC40', 'XC60', 'XC90']
+  };
+  // modellek a választott márkához: beépített lista + amit a közösség már felvett
+  function modelOpts(make) {
+    var m = String(make || '').trim().toLowerCase(), list = [];
+    Object.keys(MODELS).forEach(function (k) { if (k.toLowerCase() === m) list = MODELS[k].slice(); });
+    ((S.comm && S.comm.cars) || []).concat(S.cars || []).forEach(function (c) { if (String(c.make).toLowerCase() === m && list.indexOf(c.model) < 0) list.push(c.model); });
+    return list.sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  }
+  function GY(k, label, opt) {
+    var cur = String(G.edit[k] || ''), yNow = new Date().getFullYear() + 1, o = '<option value="">' + (opt ? T('ph_opt') : '–') + '</option>';
+    for (var y = yNow; y >= 1960; y--) o += '<option value="' + y + '"' + (cur === String(y) ? ' selected' : '') + '>' + y + '</option>';
+    return '<div class="fld"><label>' + label + '</label><div class="inp"><select data-g="' + k + '">' + o + '</select></div></div>';
+  }
   var TAGS = ['fit_direct', 'needs_adapter', 'needs_spacer', 'window_hit', 'rattle', 'deaden', 'hu_enough', 'needs_amp', 'tweeter_apillar', 'easy', 'hard'];
   var G = { edit: null, q: '', exp: null, busy: false, msg: null };
   function okName(s, min) { s = String(s || '').trim(); return s.length >= min && s.length <= 40 && /^[0-9A-Za-zÀ-ž .\-\/+()]*$/.test(s); }
@@ -524,9 +567,9 @@
         '<button class="btn sm" data-gact="del" data-id="' + c.id + '">' + T('delete') + '</button></div></div>';
     });
     if (G.edit) {
-      h += '<div class="car edit"><datalist id="makes">' + MAKES.map(function (m) { return '<option value="' + m + '">'; }).join('') + '</datalist><div class="fields">' +
-        GF('make', T('f_make'), '', { text: true, list: 'makes', ph: 'Ford' }) + GF('model', T('f_model'), '', { text: true, ph: 'Mondeo Mk3' }) +
-        GF('yFrom', T('f_yfrom'), '', { ph: '2000' }) + GF('yTo', T('f_yto'), '', { ph: T('ph_opt') }) +
+      h += '<div class="car edit"><datalist id="makes">' + MAKES.map(function (m) { return '<option value="' + m + '">'; }).join('') + '</datalist><datalist id="models">' + modelOpts(G.edit.make) + '</datalist><div class="fields">' +
+        GF('make', T('f_make'), '', { text: true, list: 'makes', ph: T('ph_pick') }) + GF('model', T('f_model'), '', { text: true, list: 'models', ph: T('ph_pick') }) +
+        GY('yFrom', T('f_yfrom')) + GY('yTo', T('f_yto'), true) +
         GS('front', T('f_front')) + GF('fDepth', T('f_fdepth'), 'mm', { ph: T('ph_opt') }) +
         GS('rear', T('f_rear')) + GF('rDepth', T('f_rdepth'), 'mm', { ph: T('ph_opt') }) +
         GF('huW', T('f_huw'), 'W', { ph: '18', wide: true }) +
@@ -734,7 +777,7 @@
   document.addEventListener('change', function (e) { var t = e.target; if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; return; }
+    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (t.dataset.g === 'make') { var ml = $('#models'); if (ml) ml.innerHTML = modelOpts(t.value); } return; }
     if (t.dataset.gq) { G.q = t.value; clearTimeout(G.qt); G.qt = setTimeout(function () { viewGarage(true); var q = $('[data-gq]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); return; }
     if (!curId) return;
     if (t.dataset.k) { cur()[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; }
