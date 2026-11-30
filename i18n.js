@@ -1,7 +1,8 @@
 /* Tunify – szövegek három nyelven (hu, de, en). {x} = behelyettesítés. */
 window.HI18N = {
 hu: {
-  _loc: 'hu-HU', _name: 'Magyar', wz_bv_low: '150000', wz_bv_mid: '400000',
+  _loc: 'hu-HU', _name: 'Magyar',
+  bi_h: 'Beépített lista (ellenőrizetlen)', bi_txt: 'Ezekhez a típusokhoz még senki nem osztott meg adatot, ezért az adaptergyártók listáiból gyűjtött méreteket mutatom. Ha a te autódban is így van, vedd fel, mérd le, és oszd meg: onnantól ellenőrzött adatként szerepel.', bi_tag: 'ellenőrizetlen', bi_norear: 'nincs adat, mérd le', bi_src: 'Forrás: {s}', bi_take: 'Felveszem az autóim közé', wz_bv_low: '150000', wz_bv_mid: '400000',
   af_builtin: 'A méreteket a beépített induló listából töltöttem ki (forrás: {s}). Ez még ellenőrizetlen adat: vásárlás előtt mérd le, és ha stimmel, oszd meg, hogy mások is biztosak lehessenek benne.', af_norear: 'A hátsó méretről nincs adatom, azt mérd le.', af_multi: 'Ennek a modellnek több generációja szerepel a listában, eltérő hangszórókkal ({g}). Válaszd ki az évjáratot, és kitöltöm.',
   cur: 'Ft', ps_cost: 'Költség', ps_over: 'Kereten felül', ps_left: 'Keretből maradt', ps_dsp: 'DSP-csatornák',
   dsp_ch: 'Kimenet', dsp_spk: 'Hangszóró', dsp_filter: 'Szűrő (kiinduló érték)', dsp_tw: 'magas', dsp_mid: 'mélyközép', dsp_subsonic: 'subsonic {f} Hz',
@@ -308,7 +309,8 @@ hu: {
 },
 
 de: {
-  _loc: 'de-DE', _name: 'Deutsch', wz_bv_low: '400', wz_bv_mid: '1000',
+  _loc: 'de-DE', _name: 'Deutsch',
+  bi_h: 'Eingebaute Liste (ungeprüft)', bi_txt: 'Für diese Typen hat noch niemand Daten geteilt, deshalb zeige ich Größen aus den Listen der Adapterhersteller. Wenn es bei deinem Auto so ist, nimm es auf, miss nach und teile es: Dann steht es als geprüfte Angabe drin.', bi_tag: 'ungeprüft', bi_norear: 'keine Angabe, bitte messen', bi_src: 'Quelle: {s}', bi_take: 'Zu meinen Autos hinzufügen', wz_bv_low: '400', wz_bv_mid: '1000',
   af_builtin: 'Die Größen stammen aus der eingebauten Startliste (Quelle: {s}). Diese Daten sind noch ungeprüft: Miss vor dem Kauf nach, und wenn sie stimmen, teile sie, damit andere sich darauf verlassen können.', af_norear: 'Für hinten habe ich keine Angabe, bitte nachmessen.', af_multi: 'Für dieses Modell stehen mehrere Generationen mit unterschiedlichen Lautsprechern in der Liste ({g}). Wähle das Baujahr, dann fülle ich aus.',
   cur: '€', ps_cost: 'Kosten', ps_over: 'Über Budget', ps_left: 'Budget übrig', ps_dsp: 'DSP-Kanäle',
   dsp_ch: 'Ausgang', dsp_spk: 'Lautsprecher', dsp_filter: 'Filter (Startwert)', dsp_tw: 'Hochtöner', dsp_mid: 'Tiefmitteltöner', dsp_subsonic: 'Subsonic {f} Hz',
@@ -607,7 +609,8 @@ de: {
 },
 
 en: {
-  _loc: 'en-GB', _name: 'English', wz_bv_low: '400', wz_bv_mid: '1000',
+  _loc: 'en-GB', _name: 'English',
+  bi_h: 'Built-in list (unverified)', bi_txt: 'Nobody has shared data for these models yet, so I show sizes gathered from adapter makers\' lists. If your car matches, add it, measure, and share it: from then on it counts as verified.', bi_tag: 'unverified', bi_norear: 'no data, please measure', bi_src: 'Source: {s}', bi_take: 'Add to my cars', wz_bv_low: '400', wz_bv_mid: '1000',
   af_builtin: 'I filled in the sizes from the built-in starter list (source: {s}). This data is not verified yet: measure before you buy, and if it matches, share it so others can rely on it.', af_norear: 'I have no data for the rear, please measure it.', af_multi: 'The list has several generations of this model with different speakers ({g}). Pick the year and I will fill it in.',
   cur: '€', ps_cost: 'Cost', ps_over: 'Over budget', ps_left: 'Budget left', ps_dsp: 'DSP channels',
   dsp_ch: 'Output', dsp_spk: 'Speaker', dsp_filter: 'Filter (starting value)', dsp_tw: 'tweeter', dsp_mid: 'midbass', dsp_subsonic: 'subsonic {f} Hz',

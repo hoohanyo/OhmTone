@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.2.1';
+  var APP_VERSION = '1.2.2';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -1158,7 +1158,17 @@
       var total = list.length, filtered = !!(G.fMake || q);
       list = list.slice().sort(function (a, b) { return (b.confirms + b.exps) - (a.confirms + a.exps); }).slice(0, filtered ? 60 : 15);
       if (S.comm && all.length) h += '<div class="hint">' + T(filtered ? 'n_found' : 'n_popular', { n: total, k: list.length }) + '</div>';
-      if (S.comm && !list.length) h += MSG('info', T(filtered ? 'no_match' : 'comm_empty'));
+      // beépített, kutatott lista: márkára szűrve megjelenik, ha a közösségben még nincs ugyanilyen
+      var bis = [];
+      if (window.TCARS && G.fMake) {
+        window.TCARS.CARS.forEach(function (b, i) {
+          if (b.mk !== G.fMake || (G.fModel && b.md !== G.fModel) || (G.fYear && !(b.y[0] <= +G.fYear && +G.fYear <= b.y[1]))) return;
+          if (q && (b.mk + ' ' + b.md + ' ' + b.y[0]).toLowerCase().indexOf(q) < 0) return;
+          if (all.some(function (c) { return c.make === b.mk && c.model === b.md && +c.yFrom <= b.y[1] && b.y[0] <= +(c.yTo || c.yFrom); })) return;
+          bis.push([b, i]);
+        });
+      }
+      if (S.comm && !list.length && !bis.length) h += MSG('info', T(filtered ? 'no_match' : 'comm_empty'));
       list.forEach(function (c) {
         var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4), open = G.copen === c.id;
         h += '<div class="car comm' + (open ? ' open' : '') + '"><button class="chead" data-copen="' + c.id + '" aria-expanded="' + open + '"><span class="ctt"><b>' + esc(carName(c)) + '</b>' +
@@ -1171,6 +1181,18 @@
           (G.exp && !G.exp.own && G.exp.id === c.id ? expForm() : '');
         h += '</div>';
       });
+      if (bis.length) {
+        h += '<h4 class="mt">' + T('bi_h') + '</h4><div class="hint" style="margin-top:0">' + T('bi_txt') + '</div>';
+        bis.forEach(function (x) {
+          var b = x[0], k = 'bi' + x[1], open = G.copen === k, nm = b.mk + ' ' + b.md + ' (' + b.y[0] + '–' + b.y[1] + ')';
+          h += '<div class="car comm blt' + (open ? ' open' : '') + '"><button class="chead" data-copen="' + k + '" aria-expanded="' + open + '"><span class="ctt"><b>' + esc(nm) + '</b>' +
+            '<small>' + T('sh_front') + ' ' + sizeTxt(b.f) + (b.fa ? ' (' + sizeTxt(b.fa) + ')' : '') + ' · ' + T('sh_rear') + ' ' + (b.r ? sizeTxt(b.r) : '?') + '</small></span><span class="tag warnt">' + T('bi_tag') + '</span><span class="gchev"></span></button>';
+          if (open) h += '<div class="car-s">' + T('sh_front') + ': <b>' + sizeTxt(b.f) + '</b>' + (b.fa ? ' <span class="alt">(' + T('with_adapter') + ': <b>' + sizeTxt(b.fa) + '</b>)</span>' : '') + '<br>' + T('sh_rear') + ': ' + (b.r ? '<b>' + sizeTxt(b.r) + '</b>' + (b.ra ? ' <span class="alt">(' + T('with_adapter') + ': <b>' + sizeTxt(b.ra) + '</b>)</span>' : '') : T('bi_norear')) + '</div>' +
+            '<div class="hint">' + T('bi_src', { s: esc(window.TCARS.SRC[b.s] || b.s) }) + '</div>' +
+            '<div class="row mt"><button class="btn sm ac" data-gact="btake" data-i="' + x[1] + '">' + T('bi_take') + '</button></div>';
+          h += '</div>';
+        });
+      }
       h += '<div class="hint">' + T('comm_rules') + '</div>';
     }
     if (CFG.forum) h += '<div class="row mt"><a class="btn" href="' + esc(CFG.forum) + '" target="_blank" rel="noopener">' + T('forum') + ' →</a></div>';
@@ -1220,6 +1242,11 @@
         else { var ek = 'c_err_' + ((d && d.err) || 'x'); G.msg = ['err', T(ek in L.hu ? ek : 'c_err_x')]; }
       }).catch(function () { G.msg = ['err', T('c_offline')]; }).then(function () { G.busy = false; viewGarage(true); });
       return;
+    }
+    else if (a === 'btake') {
+      var b = window.TCARS.CARS[+t.dataset.i];
+      G.edit = { make: b.mk, model: b.md, yFrom: String(b.y[0]), yTo: String(b.y[1]), front: b.f || '-', rear: b.r || '-', fAlt: b.fa || '', rAlt: b.ra || '', _filled: { builtin: true, src: window.TCARS.SRC[b.s] || b.s, norear: !b.r } };
+      viewGarage(true); var ed = $('.car.edit'); if (ed) ed.scrollIntoView({ block: 'start' }); return;
     }
     else if (a === 'take') {
       S.cars = S.cars || []; var nc = { id: 'm' + Date.now().toString(36), make: comm.make, model: comm.model, yFrom: comm.yFrom, yTo: comm.yTo, front: comm.front, rear: comm.rear, fDepth: comm.fDepth || '', rDepth: comm.rDepth || '', fAlt: comm.fAlt || '', rAlt: comm.rAlt || '', fRing: comm.fRing || '', rRing: comm.rRing || '', huW: '' };
