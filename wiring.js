@@ -18,12 +18,12 @@
         (sub ? '<text class="s" x="' + (x + w / 2) + '" y="' + (y + h / 2 + 11) + '" text-anchor="middle">' + esc(sub) + '</text>' : '') + '</g>';
     }
 
-    var A1 = m.amp1, A2 = m.amp2, src = m.loc ? 88 : 50;
+    var A1 = m.amp1, A2 = m.amp2, mid = m.loc || m.dsp, src = mid ? 88 : 50;
     // dobozok
     box(10, 10, 74, 40, L('wb_bat'), '12 V', 'bat');
     box(100, 20, 34, 20, L('wb_fuse'), '', 'fuse');
     box(200, 10, 150, 40, L('wb_hu'), '', 'hu');
-    if (m.loc) box(240, 64, 110, 24, L('wb_loc'), '', 'loc');
+    if (mid) box(240, 64, 110, 24, L(m.dsp ? 'wb_dsp' : 'wb_loc'), '', 'loc');
     box(10, 110, 70, 34, L('wb_fl'), m.fr.comp ? L('wb_tw') : '');
     box(280, 110, 70, 34, L('wb_fr'), m.fr.comp ? L('wb_tw') : '');
     if (m.rr) { box(10, 200, 70, 34, L('wb_rl'), m.rr.comp ? L('wb_tw') : ''); box(280, 200, 70, 34, L('wb_rr'), m.rr.comp ? L('wb_tw') : ''); }
@@ -53,9 +53,10 @@
       if (A1) wire([[215, 50], [215, 250]], 'rm', 'wr_remote');
       if (A2) wire(A1 ? [[240, 290], [240, 320]] : [[215, 50], [215, 320]], 'rm', A1 ? 'wr_remote2' : 'wr_remote');
       // jel (RCA vagy átalakító után)
-      if (m.loc) wire([[300, 50], [300, 64]], 'sp', 'wr_loc_in');
-      if (A1) wire([[258, src], [258, 250]], 'sg', m.loc ? 'wr_rca_loc' : 'wr_rca');
-      if (A2) wire(A1 ? [[350, src - 12], [354, src - 12], [354, 340], [300, 340]] : [[258, src], [258, 320]], 'sg', m.loc ? 'wr_rca_loc' : 'wr_rca_sub');
+      if (mid) wire([[300, 50], [300, 64]], m.dsp ? 'sg' : 'sp', m.dsp ? 'wr_dsp_in' : 'wr_loc_in');
+      var rk = m.dsp ? 'wr_rca_dsp' : m.loc ? 'wr_rca_loc' : null;
+      if (A1) wire([[258, src], [258, 250]], 'sg', rk || 'wr_rca');
+      if (A2) wire(A1 ? [[350, src - 12], [354, src - 12], [354, 340], [300, 340]] : [[258, src], [258, 320]], 'sg', rk || 'wr_rca_sub');
     }
     // hangszórók
     function spk(pos, from) {

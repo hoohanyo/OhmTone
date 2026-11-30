@@ -46,7 +46,7 @@
     if (a.hu === 'factory') {
       ov.hu.rca = '0';
       if (usesAmp) notes.push('wz_n_loc');
-      if (a.budget === 'high') notes.push('wz_n_dsp');
+      if (a.budget === 'high') { notes.push('wz_n_dsp'); if (usesAmp) ov.dsp = { on: '1', out: '8', front: 'passive' }; }
     } else {
       ov.hu.rca = id === 'full' ? '3' : '2';
       ov.hu.w = '20';

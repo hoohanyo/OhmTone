@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.1';
+  var APP_VERSION = '1.2';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -303,11 +303,22 @@
     rr: { on: '0', brand: '', size: '165', type: 'coax', sens: '', rms: '', ohm: '4', src: 'hu' },
     sub: { on: '1', brand: '', n: '1', coils: '2', ohm: '4', rms: '', box: 'sealed', vb: '', fb: '' },
     amp1: { name: '', ch: '4', r4: '', r2: '', cls: 'd' }, amp2: { on: '1', name: '', r1: '', r2: '', r4: '', cls: 'd' },
-    wire: { len: '5', gnd: '0.5', mat: 'cu' }, damp: { level: 'mid', doors: '4', size: 'mid' } };
-  function curProj() { var id = S.c.proj.cur; return (S.projects || []).filter(function (x) { return x.id === id; })[0] || null; }
+    wire: { len: '5', gnd: '0.5', mat: 'cu' }, damp: { level: 'mid', doors: '4', size: 'mid' },
+    dsp: { on: '0', out: '8', front: 'passive' },
+    cost: { cur: '', budget: '', hu: '', fr: '', rr: '', sub: '', box: '', amp1: '', amp2: '', dsp: '', wire: '', damp: '', other: '' } };
+  // régebbi projektek: a később bevezetett szakaszok és mezők pótlása
+  function fixProj(p) {
+    if (!p) return p;
+    Object.keys(PDEF).forEach(function (k) {
+      if (PDEF[k] && typeof PDEF[k] === 'object') { if (!p[k] || typeof p[k] !== 'object') p[k] = clone(PDEF[k]); else Object.keys(PDEF[k]).forEach(function (f) { if (p[k][f] === undefined) p[k][f] = PDEF[k][f]; }); }
+    });
+    return p;
+  }
+  function curProj() { var id = S.c.proj.cur; return fixProj((S.projects || []).filter(function (x) { return x.id === id; })[0] || null); }
   function pget(o, path) { return path.split('.').reduce(function (a, k) { return a ? a[k] : undefined; }, o); }
   function pset(o, path, v) { var ks = path.split('.'), last = ks.pop(), t = ks.reduce(function (a, k) { return a[k] = a[k] || {}; }, o); t[last] = v; }
   function projNum(p) {
+    fixProj(p);
     var n = function (v) { var x = num(v); return isFinite(x) ? x : 0; };
     var eff = function (c) { return c === 'ab' ? 0.6 : 0.8; };
     return { hu: { w: n(p.hu.w), rca: n(p.hu.rca) },
@@ -316,7 +327,9 @@
       sub: { on: p.sub.on === '1', brand: p.sub.brand, n: n(p.sub.n) || 1, coils: n(p.sub.coils) || 1, ohm: n(p.sub.ohm) || 4, rms: n(p.sub.rms), box: p.sub.box, vb: n(p.sub.vb), fb: n(p.sub.fb) },
       amp1: { name: p.amp1.name, ch: n(p.amp1.ch), r4: n(p.amp1.r4), r2: n(p.amp1.r2), eff: eff(p.amp1.cls) },
       amp2: { on: p.amp2.on === '1', name: p.amp2.name, r1: n(p.amp2.r1), r2: n(p.amp2.r2), r4: n(p.amp2.r4), eff: eff(p.amp2.cls) },
-      wire: { len: n(p.wire.len) || 5, gnd: n(p.wire.gnd) || 0.5, mat: p.wire.mat }, damp: { level: p.damp.level, doors: n(p.damp.doors) || 4, size: p.damp.size } };
+      wire: { len: n(p.wire.len) || 5, gnd: n(p.wire.gnd) || 0.5, mat: p.wire.mat }, damp: { level: p.damp.level, doors: n(p.damp.doors) || 4, size: p.damp.size },
+      dsp: { on: p.dsp.on === '1', out: n(p.dsp.out) || 8, active: p.dsp.front === 'active' },
+      cost: Object.keys(PDEF.cost).reduce(function (o, k) { if (k !== 'cur') o[k] = n(p.cost[k]); return o; }, {}) };
   }
   function projCar(p) { return (S.cars || []).filter(function (c) { return c.id === p.carId; })[0] || null; }
   function projEval(p, car) { return C.projectEval(projNum(p), car === undefined ? projCar(p) : car); }
@@ -328,6 +341,7 @@
     if (a.coil) a.coil = T(a.coil === 'ser' ? 'in_ser' : 'in_par');
     if (c.k === 'pc_sub_wiring') { a.how = impDesc({ groups: a.g, inGroup: a.k, coil: c.a.coil }, a.n); a.z = fmt(a.z, 2); a.coil = c.a.coil && a.n > 1 ? ' (' + a.coil + ')' : ''; }
     if (a.alt !== undefined) a.alt = c.a.alt ? ' (' + T('with_adapter') + ': ' + sizeTxt(c.a.alt) + ')' : '';
+    if (c.k.indexOf('pc_cost') === 0) ['t', 'b', 'd', 'r'].forEach(function (k) { if (a[k] !== undefined) a[k] = money(a[k]); });
     return T(c.k, a);
   }
   function partText(x) {
@@ -341,23 +355,37 @@
   }
   function setText(x) { return T(x.k) + ': ' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + ' ' + x.u; }
   var LV_IC = { err: 'warn', warn: 'warn', todo: 'edit', info: 'bulb', ok: 'check' };
+  var CUR = null; // az éppen kiírt projekt pénzneme
+  function pcur(p) { var c = p && p.cost && p.cost.cur; return c === 'Ft' || c === '€' ? c : T('cur'); }
+  function money(v) { return fmt(v, 0) + ' ' + (CUR || T('cur')); }
+  function dspRole(c) { return c.pos === 'sub' ? T('wb_sub') : T('wp_' + c.pos) + (c.role === 'tw' ? ' · ' + T('dsp_tw') : c.role === 'mid' ? ' · ' + T('dsp_mid') : ''); }
+  function dspFilt(c) {
+    var a = [];
+    if (c.hp) a.push(c.pos === 'sub' ? T('dsp_subsonic', { f: fmt(c.hp, 0) }) : 'HPF ' + (c.hp >= 1000 ? fmt(c.hp / 1000, 1) + ' kHz' : fmt(c.hp, 0) + ' Hz'));
+    if (c.lp) a.push('LPF ' + (c.lp >= 1000 ? fmt(c.lp / 1000, 1) + ' kHz' : fmt(c.lp, 0) + ' Hz'));
+    return a.join(' · ') || '–';
+  }
   function projSummary(p, car, ro) {
-    var r = projEval(p, car), cnt = { err: 0, warn: 0, todo: 0 };
+    var r = projEval(p, car), cnt = { err: 0, warn: 0, todo: 0 }; CUR = pcur(p);
     r.checks.forEach(function (c) { if (cnt[c.lvl] !== undefined) cnt[c.lvl]++; });
     var h = '<div class="res">' + KV(T('ps_power'), fmt(r.outW, 0), 'W RMS', true) + KV(T('r_I'), r.I ? fmt(r.I, 0) : '–', 'A') +
-      (r.wire && r.wire.cable ? KV(T('r_cable'), fmt(r.wire.cable.mm, 0) + ' mm²', r.wire.cable.awg) + KV(T('r_fuse'), r.wire.fuse, 'A') : '') + '</div>';
+      (r.wire && r.wire.cable ? KV(T('r_cable'), fmt(r.wire.cable.mm, 0) + ' mm²', r.wire.cable.awg) + KV(T('r_fuse'), r.wire.fuse, 'A') : '') +
+      (r.cost ? KV(T('ps_cost'), fmt(r.cost.total, 0), CUR) + (r.cost.budget ? KV(T(r.cost.total > r.cost.budget ? 'ps_over' : 'ps_left'), fmt(Math.abs(r.cost.budget - r.cost.total), 0), CUR) : '') : '') + '</div>';
     h += '<h4>' + T('ps_checks') + '</h4>' + (r.checks.length ? r.checks.map(function (c) { return '<div class="pchk ' + c.lvl + '">' + ic(LV_IC[c.lvl]) + '<span>' + ckText(c) + '</span></div>'; }).join('') : MSG('info', T('ps_nochecks')));
     if (r.set.length) h += '<h4>' + T('ps_settings') + '</h4><table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
+    if (r.dsp) h += '<h4>' + T('ps_dsp') + '</h4><table class="t"><tr><th>' + T('dsp_ch') + '</th><th>' + T('dsp_spk') + '</th><th class="n">' + T('dsp_filter') + '</th></tr>' + r.dsp.map(function (c) { return '<tr><td><b>' + c.n + '</b></td><td>' + dspRole(c) + '</td><td class="n">' + dspFilt(c) + '</td></tr>'; }).join('') + '</table><div class="hint">' + T('dsp_hint') + '</div>';
     if (r.parts.length) h += '<h4>' + T('ps_parts') + '</h4><ul class="plist">' + r.parts.map(function (x) { return '<li>' + esc(partText(x)) + '</li>'; }).join('') + '</ul>';
     if (!ro) h += '<div class="row mt"><button class="btn ac" data-act="pprint">' + T('ps_print') + '</button><button class="btn" data-act="pcopy">' + T('ps_copy') + '</button><button class="btn" data-act="pshare"><span class="bi">' + ic('share') + '</span>' + T('sh_link') + '</button></div><div id="pmsg"></div>';
     return { html: h, cnt: cnt, r: r };
   }
   function projText(p) {
-    var r = projEval(p), car = projCar(p), L = [];
+    var r = projEval(p), car = projCar(p), L = []; CUR = pcur(p);
     L.push('Tunify – ' + (p.name || T('pj_untitled')) + (car ? ' (' + carName(car) + ')' : ''));
     L.push('', T('ps_checks') + ':'); r.checks.forEach(function (c) { L.push('- ' + ckText(c).replace(/<[^>]+>/g, '')); });
     if (r.set.length) { L.push('', T('ps_settings') + ':'); r.set.forEach(function (x) { L.push('- ' + setText(x)); }); }
+    if (r.dsp) { L.push('', T('ps_dsp') + ':'); r.dsp.forEach(function (c) { L.push('- ' + c.n + ': ' + dspRole(c) + ' – ' + dspFilt(c)); }); }
     if (r.parts.length) { L.push('', T('ps_parts') + ':'); r.parts.forEach(function (x) { L.push('- ' + partText(x)); }); }
+    if (r.cost) L.push('', T('ps_cost') + ': ' + money(r.cost.total) + (r.cost.budget ? ' / ' + T('pj_budget') + ': ' + money(r.cost.budget) : ''));
     L.push('', 'Powered by Claude');
     return L.join('\n');
   }
@@ -410,6 +438,23 @@
     ['pj_s_damp', function () {
       return '<div class="fields">' + PL(T('f_level'), PSEG('damp.level', [['none', T('pj_none')], ['basic', T('lv_basic')], ['mid', T('lv_mid')], ['full', T('lv_full')]], true)) +
         PL(T('f_doors'), PSEG('damp.doors', [['2', T('doors2')], ['4', T('doors4')]], true)) + PL(T('f_dsize'), PSEG('damp.size', [['small', T('ds_small')], ['mid', T('ds_mid')], ['large', T('ds_large')]])) + '</div>';
+    }],
+    ['pj_s_dsp', function (p) {
+      var h = '<p class="intro" style="margin:0 0 10px">' + T('pj_dsp_intro') + '</p>' + PL(T('pj_dsp_on'), PSEG('dsp.on', [['0', T('pj_none')], ['1', T('pj_yes')]]));
+      if (p.dsp.on !== '1') return h;
+      h += '<div class="fields mt">' + PL(T('pj_dsp_out'), PSEG('dsp.out', [['4', '4'], ['6', '6'], ['8', '8'], ['10', '10'], ['12', '12']], true));
+      if (p.fr.type === 'comp') h += PL(T('pj_dsp_front'), PSEG('dsp.front', [['passive', T('pj_dsp_passive')], ['active', T('pj_dsp_active')]]));
+      h += '</div>' + (p.fr.type === 'comp' ? '<div class="hint">' + T(p.dsp.front === 'active' ? 'pj_dsp_active_h' : 'pj_dsp_passive_h') + '</div>' : '') +
+        '<div class="row mt"><button class="btn sm" data-open="dsp">' + T('dsp_name') + ' →</button></div>';
+      return h;
+    }],
+    ['pj_s_cost', function (p) {
+      var cu = pcur(p), n = projNum(p), a1 = n.fr.src === 'amp' || (n.rr.on && n.rr.src === 'amp');
+      var f = function (k, lbl, show) { return show === false ? '' : PF('cost.' + k, T(lbl), cu); };
+      return '<p class="intro" style="margin:0 0 10px">' + T('pj_cost_intro') + '</p><div class="fields">' + PF('cost.budget', T('pj_budget'), cu, { wide: true }) + '</div><h4 class="mt">' + T('pj_cost_items') + '</h4><div class="fields">' +
+        f('hu', 'pc_i_hu') + f('fr', 'pc_i_fr') + f('rr', 'pc_i_rr', n.rr.on) + f('sub', 'pc_i_sub', n.sub.on) + f('box', 'pc_i_box', n.sub.on) +
+        f('amp1', 'pc_i_amp1', a1) + f('amp2', 'pc_i_amp2', n.sub.on) + f('dsp', 'pc_i_dsp', n.dsp.on) + f('wire', 'pc_i_wire', a1 || n.sub.on) + f('damp', 'pc_i_damp', p.damp.level !== 'none') + f('other', 'pc_i_other') + '</div>' +
+        '<div class="hint">' + T('pj_cost_hint') + '</div>';
     }]
   ];
   CALCS.proj = {
@@ -420,7 +465,7 @@
       if (!p) {
         var h = '<p class="intro">' + T('pj_intro') + '</p><div class="card">' + CARDH(T('pj_list')) + '<div class="row"><button class="btn ac" data-act="pnew">+ ' + T('pj_new') + '</button></div>';
         (S.projects || []).forEach(function (x) {
-          var r = projEval(x), e = r.checks.filter(function (c) { return c.lvl === 'err'; }).length, w = r.checks.filter(function (c) { return c.lvl === 'warn'; }).length, td = r.checks.filter(function (c) { return c.lvl === 'todo'; }).length, car = projCar(x);
+          fixProj(x); var r = projEval(x), e = r.checks.filter(function (c) { return c.lvl === 'err'; }).length, w = r.checks.filter(function (c) { return c.lvl === 'warn'; }).length, td = r.checks.filter(function (c) { return c.lvl === 'todo'; }).length, car = projCar(x);
           h += '<div class="car"><div class="car-t"><b>' + esc(x.name || T('pj_untitled')) + '</b>' + (e ? '<span class="tag no">' + e + ' ' + T('pj_errs') + '</span>' : w ? '<span class="tag warnt">' + w + ' ' + T('pj_warns') + '</span>' : td ? '<span class="tag todo">' + T('pj_todo_tag') + '</span>' : '<span class="tag">OK</span>') + '</div>' +
             '<div class="car-s">' + (car ? esc(carName(car)) + ' · ' : '') + fmt(r.outW, 0) + ' W RMS</div><div class="row mt"><button class="btn sm ac" data-act="popen" data-id="' + x.id + '">' + T('pj_open') + '</button><button class="btn sm" data-act="pdup" data-id="' + x.id + '">' + T('pj_dup') + '</button><button class="btn sm" data-act="pdel" data-id="' + x.id + '">' + T('delete') + '</button></div></div>';
         });
@@ -494,7 +539,7 @@
   /* ----- bekötési rajz ----- */
   function wiringModel(p) {
     var n = projNum(p), a1 = n.fr.src === 'amp' || (n.rr.on && n.rr.src === 'amp'), a2 = n.sub.on;
-    return { amp1: a1, amp2: a2, dist: a1 && a2, loc: (a1 || a2) && !n.hu.rca,
+    return { amp1: a1, amp2: a2, dist: a1 && a2, dsp: n.dsp.on && (a1 || a2), loc: !n.dsp.on && (a1 || a2) && !n.hu.rca,
       fr: { src: n.fr.src, comp: n.fr.type === 'comp' }, rr: n.rr.on ? { src: n.rr.src, comp: n.rr.type === 'comp' } : null, sub: n.sub.on ? { n: n.sub.n } : null };
   }
   var WIRE = null; // az utoljára rajzolt vezetékek (a koppintáshoz)
@@ -957,12 +1002,27 @@
     var hit = ((S.comm && S.comm.cars) || []).filter(function (c) {
       return String(c.make).toLowerCase() === mk && String(c.model).toLowerCase() === md && (!(y > 0) || (+c.yFrom <= y && y <= +(c.yTo || c.yFrom)));
     }).sort(function (a, b) { return (b.confirms + b.exps) - (a.confirms + a.exps); })[0];
-    if (!hit) { e._filled = null; return true; }
-    SIZE_F.forEach(function (k) { e[k] = hit[k] === undefined || hit[k] === null ? '' : String(hit[k]); });
-    if (!e.front) e.front = '-'; if (!e.rear) e.rear = '-';
-    if (!y && hit.yFrom) { e.yFrom = String(hit.yFrom); e.yTo = String(hit.yTo || hit.yFrom); }
-    e._filled = { n: hit.confirms };
-    return true;
+    if (hit) {
+      SIZE_F.forEach(function (k) { e[k] = hit[k] === undefined || hit[k] === null ? '' : String(hit[k]); });
+      if (!e.front) e.front = '-'; if (!e.rear) e.rear = '-';
+      if (!y && hit.yFrom) { e.yFrom = String(hit.yFrom); e.yTo = String(hit.yTo || hit.yFrom); }
+      e._filled = { n: hit.confirms };
+      return true;
+    }
+    // tartalék: a beépített, kutatott induló lista (ellenőrizetlen)
+    var bl = window.TCARS ? window.TCARS.find(mk, md, y) : [];
+    if (bl.length > 1 && y > 0) bl = [bl.slice().sort(function (a, b) { return b.y[0] - a.y[0]; })[0]];
+    if (bl.length > 1) { e._filled = { multi: true, gens: bl.map(function (c) { return c.y[0] + '–' + c.y[1]; }).join(', ') }; return true; }
+    if (bl.length === 1) {
+      var b = bl[0];
+      SIZE_F.forEach(function (k) { e[k] = ''; });
+      e.front = b.f || '-'; e.rear = b.r || '-';
+      if (b.fa) e.fAlt = b.fa; if (b.ra) e.rAlt = b.ra;
+      if (!y) { e.yFrom = String(b.y[0]); e.yTo = String(b.y[1]); }
+      e._filled = { builtin: true, src: window.TCARS.SRC[b.s] || b.s, norear: !b.r };
+      return true;
+    }
+    e._filled = null; return true;
   }
   function comboHide() { $$('.sugg').forEach(function (b) { b.hidden = true; }); }
   function GC(k, label) {
@@ -1057,7 +1117,7 @@
         GF('huW', T('f_huw'), 'W', { ph: '18', wide: true }) +
         '<div class="fld wide"><label>' + T('f_note') + '</label><div class="inp"><textarea data-g="note" rows="3" maxlength="500" placeholder="' + T('ph_note') + '">' + esc(G.edit.note || '') + '</textarea></div></div>' +
         '</div><div class="row mt"><button class="btn ac" data-gact="save">' + T('save') + '</button><button class="btn" data-gact="cancel">' + T('cancel') + '</button></div>' +
-        (G.edit.err ? MSG('err', T(G.edit.err)) : '') + (G.edit._filled ? MSG('info', T('af_filled', { n: G.edit._filled.n })) : (G.edit.model && !G.edit._manual && S.comm && CFG.api ? MSG('info', T('af_none')) : '')) + '<div class="hint">' + T('car_hint') + '</div></div>';
+        (G.edit.err ? MSG('err', T(G.edit.err)) : '') + (G.edit._filled ? (G.edit._filled.multi ? MSG('info', T('af_multi', { g: G.edit._filled.gens })) : G.edit._filled.builtin ? MSG('warn', T('af_builtin', { s: esc(G.edit._filled.src) }) + (G.edit._filled.norear ? ' ' + T('af_norear') : '')) : MSG('info', T('af_filled', { n: G.edit._filled.n }))) : (G.edit.model && !G.edit._manual && S.comm && CFG.api ? MSG('info', T('af_none')) : '')) + '<div class="hint">' + T('car_hint') + '</div></div>';
     }
     h += '</div>';
     // közösség
@@ -1373,7 +1433,7 @@
     if (t.dataset.act === 'wzstart') { WZ = { step: 0, a: {}, mode: null }; viewCalc('proj'); return; }
     if (t.dataset.act === 'wzcancel') { WZ = null; viewCalc('proj'); return; }
     if (t.dataset.act === 'wzempty') { WZ = null; projNew(); viewCalc('proj'); return; }
-    if (t.dataset.act === 'wzmake') { var TP = window.TTPL, ov = t.dataset.rec ? TP.recommend(WZ.a).ov : TP.byId(t.dataset.tpl).ov; WZ = null; projNew(null, ov, t.dataset.tpl); S.c.proj.open = -1; save(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'wzmake') { var TP = window.TTPL, ov = t.dataset.rec ? TP.recommend(WZ.a).ov : TP.byId(t.dataset.tpl).ov; var bud = t.dataset.rec && WZ.a.budget && WZ.a.budget !== 'high' ? T('wz_bv_' + WZ.a.budget) : ''; WZ = null; projNew(null, ov, t.dataset.tpl); if (bud) { curProj().cost.budget = bud; curProj().cost.cur = T('cur'); } S.c.proj.open = -1; save(); viewCalc('proj'); return; }
     if (t.dataset.act === 'tplok') { delete curProj().tpl; save(); var yt = window.scrollY; viewCalc('proj'); window.scrollTo(0, yt); return; }
     if (t.dataset.act === 'shimport') { importShared(); return; }
     if (t.dataset.act === 'pshare') {
@@ -1434,7 +1494,7 @@
   document.addEventListener('input', function (e) {
     var t = e.target;
     if (t.dataset.tnvol !== undefined && curId === 'tone') { cur().vol = t.value; save(); if (window.TTone) window.TTone.setVol(num(t.value)); var vv = $('#tnvolv'); if (vv) vv.textContent = Math.round(num(t.value) * 100) + '%'; return; }
-    if (t.dataset.p && curId === 'proj' && curProj()) { pset(curProj(), t.dataset.p, t.value); save(); projRefresh(); return; }
+    if (t.dataset.p && curId === 'proj' && curProj()) { pset(curProj(), t.dataset.p, t.value); if (t.dataset.p.indexOf('cost.') === 0 && !curProj().cost.cur) curProj().cost.cur = T('cur'); save(); projRefresh(); return; }
     if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (SIZE_F.indexOf(t.dataset.g) > -1) G.edit._manual = true; if (t.dataset.combo) comboShow(t.dataset.combo);
       if (t.dataset.combo === 'model' && modelList(G.edit.make).some(function (m) { return m.toLowerCase() === t.value.trim().toLowerCase(); })) { clearTimeout(G.aft); G.aft = setTimeout(function () { if (autofill()) { viewGarage(true); } }, 600); }
       return; }

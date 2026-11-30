@@ -197,7 +197,7 @@
   function projectEval(p, car) {
     var ck = [], set = [], parts = [], outW = 0, ampsW = 0;
     function add(lvl, k, a) { ck.push({ lvl: lvl, k: k, a: a || {} }); }
-    var sub = p.sub.on, need = 0;
+    var sub = p.sub.on, need = 0, dsp = p.dsp || { on: false }, act = dsp.on && dsp.active && p.fr.type === 'comp', hp = {};
     // hangszórók (első, hátsó)
     ['fr', 'rr'].forEach(function (pos) {
       var sp = p[pos]; if (pos === 'rr' && !sp.on) return;
@@ -215,7 +215,7 @@
         }
       }
       var pw = sp.src === 'amp' ? Math.max(ampAt(p.amp1, sp.ohm), 0) : p.hu.w;
-      if (sp.src === 'amp') { need += 2; outW += pw * 2; }
+      if (sp.src === 'amp') { need += front && act ? 4 : 2; outW += pw * 2; }
       var r = spkPower({ size: sp.size, sens: sp.sens, rms: sp.rms, pw: pw, sub: sub, src: sp.src });
       if (sp.src === 'amp' && !(p.amp1.r4 > 0 || p.amp1.r2 > 0)) add('todo', 'pc_amp_missing', { pos: pos });
       else if (sp.src === 'amp' && !(pw > 0)) add('err', 'pc_amp_unstable', { pos: pos, o: sp.ohm });
@@ -224,9 +224,10 @@
       else if (r.ratio > 1.5) add('warn', 'pc_over', { pos: pos, w: Math.round(pw), r: sp.rms });
       else if (r.ratio && sp.src === 'amp' && r.ratio < 0.5) add('warn', 'pc_under', { pos: pos, w: Math.round(pw), r: sp.rms });
       else if (r.ratio) add('ok', 'pc_pow_ok', { pos: pos, w: Math.round(pw), r: sp.rms });
+      hp[pos] = r.hpf;
       set.push({ k: front ? 'st_hpf_front' : 'st_hpf_rear', v: r.hpf, u: 'Hz' });
       if (sp.src === 'amp' && pw > 0) set.push({ k: front ? 'st_gain_front' : 'st_gain_rear', v: Math.sqrt(pw * sp.ohm), u: 'V AC' });
-      if (sp.type === 'comp') set.push({ k: front ? 'st_tw_front' : 'st_tw_rear', v: '3–3,5', u: 'kHz' });
+      if (sp.type === 'comp' && !(front && act)) set.push({ k: front ? 'st_tw_front' : 'st_tw_rear', v: '3–3,5', u: 'kHz' });
     });
     if (need && p.amp1.ch < need) add('err', 'pc_channels', { need: need, have: p.amp1.ch });
     if (need) { parts.push({ k: 'pt_amp1', a: { n: p.amp1.name || '', ch: p.amp1.ch } }); ampsW += outW / p.amp1.eff; }
@@ -254,7 +255,8 @@
     }
     // bemenetek
     var inputs = (need ? need / 2 : 0) + (sub && subW ? 1 : 0);
-    if (inputs && !p.hu.rca) { add('info', 'pc_loc', { need: inputs }); parts.push({ k: 'pt_loc', a: {} }); }
+    if (inputs && dsp.on) add('info', 'pc_dsp_in', {});
+    else if (inputs && !p.hu.rca) { add('info', 'pc_loc', { need: inputs }); parts.push({ k: 'pt_loc', a: {} }); }
     else if (inputs > p.hu.rca) add('warn', 'pc_rca', { need: inputs, have: p.hu.rca });
     if (inputs) parts.push({ k: 'pt_rca', a: { n: inputs } });
     // áram, kábel, biztosíték
@@ -271,9 +273,35 @@
     var dk = doorKit({ doors: p.damp.doors, size: p.damp.size || 'mid', level: p.damp.level, spk: p.fr.size });
     if (p.damp.level !== 'none' && !dk.err) parts.push({ k: 'pt_damp', a: { b: Math.round(dk.butyl * 100) / 100, s: dk.sheets, st: Math.round(dk.strip * 10) / 10, r: dk.rings } });
     else if (p.damp.level === 'none') add('info', 'pc_nodamp', {});
+    // DSP: csatornakiosztás (kimenetenként egy hangszóró vagy a mélyláda)
+    var dch = null;
+    if (dsp.on) {
+      dch = [];
+      var subsonic = p.sub.box === 'vented' && p.sub.fb > 0 ? Math.round(p.sub.fb - 6) : 0;
+      if (act) {
+        dch.push({ pos: 'fl', role: 'mid', hp: hp.fr || 80, lp: 3500 }, { pos: 'fr', role: 'mid', hp: hp.fr || 80, lp: 3500 },
+          { pos: 'fl', role: 'tw', hp: 3500, lp: 0 }, { pos: 'fr', role: 'tw', hp: 3500, lp: 0 });
+      } else dch.push({ pos: 'fl', role: 'full', hp: hp.fr || 80, lp: 0 }, { pos: 'fr', role: 'full', hp: hp.fr || 80, lp: 0 });
+      if (p.rr.on) dch.push({ pos: 'rl', role: 'full', hp: hp.rr || 80, lp: 0 }, { pos: 'rr', role: 'full', hp: hp.rr || 80, lp: 0 });
+      if (sub) dch.push({ pos: 'sub', role: 'sub', hp: subsonic, lp: 80 });
+      dch.forEach(function (c, i) { c.n = i + 1; });
+      if (dch.length > dsp.out) add('err', 'pc_dsp_out', { need: dch.length, have: dsp.out });
+      else add('ok', 'pc_dsp_ok', { need: dch.length, have: dsp.out });
+      if (act && p.fr.src !== 'amp') add('err', 'pc_dsp_act_hu', {});
+      parts.push({ k: 'pt_dsp', a: { n: dsp.out } });
+    }
+    // költségkeret
+    var cost = null, ck2 = p.cost || {};
+    var CK = ['hu', 'fr', 'rr', 'sub', 'box', 'amp1', 'amp2', 'dsp', 'wire', 'damp', 'other'], tot = 0, any = false;
+    CK.forEach(function (k) { var v = ck2[k]; if (v > 0) { tot += v; any = true; } });
+    if (any || ck2.budget > 0) {
+      cost = { total: tot, budget: ck2.budget > 0 ? ck2.budget : 0 };
+      if (cost.budget && tot > cost.budget) add('warn', 'pc_cost_over', { t: tot, b: cost.budget, d: tot - cost.budget });
+      else if (cost.budget && any) add('ok', 'pc_cost_ok', { t: tot, b: cost.budget, r: cost.budget - tot });
+    }
     var lv = { err: 0, warn: 1, todo: 2, info: 3, ok: 4 };
     ck.sort(function (a, b) { return lv[a.lvl] - lv[b.lvl]; });
-    return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk };
+    return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk, dsp: dch, cost: cost };
   }
 
   /* ---------- IMPEDANCIA ---------- */
