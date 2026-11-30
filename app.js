@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.2';
+  var APP_VERSION = '1.2.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -1537,6 +1537,13 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* régi böngésző */ }
     return true;
   }
+  // ha egy régi index.html maradt fent, a később bevezetett modulokat magunk töltjük be
+  [['TCARS', 'cars.js'], ['TTPL', 'templates.js'], ['TWire', 'wiring.js'], ['TTone', 'tone.js']].forEach(function (m) {
+    if (window[m[0]]) return;
+    var sc = document.createElement('script'); sc.src = m[1] + '?v=' + APP_VERSION;
+    sc.onload = function () { if (m[0] === 'TTone' && window.TTone) window.TTone.on(function (st) { TONE_ST = st; if (curId !== 'tone') return; $$('[data-tn]').forEach(function (b) { b.classList.toggle('on', !!st && b.dataset.tn === st.id); }); var f = $('#tnf'); if (f) f.textContent = toneLbl(st); }); };
+    document.head.appendChild(sc);
+  });
   var fromLink = readHash();
   go('tools');
   if (fromLink) openCalc('shared');
