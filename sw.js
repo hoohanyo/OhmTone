@@ -1,6 +1,6 @@
 /* Tunify service worker – hálózat először, offline tartalék */
-var CACHE = 'tunify-0.9.3';
-var FILES = ['./', 'index.html', 'style.css?v=0.9.3', 'config.js?v=0.9.3', 'i18n.js?v=0.9.3', 'guide.js?v=0.9.3', 'calc.js?v=0.9.3', 'app.js?v=0.9.3', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+var CACHE = 'tunify-0.9.4';
+var FILES = ['./', 'index.html', 'style.css?v=0.9.4', 'config.js?v=0.9.4', 'i18n.js?v=0.9.4', 'guide.js?v=0.9.4', 'calc.js?v=0.9.4', 'app.js?v=0.9.4', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('fetch', function (e) {

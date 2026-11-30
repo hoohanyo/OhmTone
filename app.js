@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.9.3';
+  var APP_VERSION = '0.9.4';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -640,13 +640,17 @@
   }
   function tagLbl(t) { return T('tag_' + t); }
   function shareBody(car) { return { action: 'addCar', make: car.make, model: car.model, yFrom: car.yFrom, yTo: car.yTo, front: car.front, rear: car.rear, fDepth: car.fDepth, rDepth: car.rDepth, fAlt: car.fAlt || '-', rAlt: car.rAlt || '-', fRing: car.fRing, rRing: car.rRing }; }
+  // megosztás: ha már megosztottuk, javítjuk (updateCar), különben új bejegyzés; a kapott azonosítót megjegyezzük
+  function shareCar(car) {
+    var body = shareBody(car); if (car.remoteId) { body.action = 'updateCar'; body.id = car.remoteId; }
+    return api('POST', body).then(function (d) { if (d && d.ok && d.id) { car.remoteId = d.id; save(); } return d; });
+  }
   // saját autó tapasztalata: az autót megosztja (ha már bent van, megerősítésnek számít), majd a kapott azonosítóhoz küldi a tapasztalatot
   function sendOwnExp(ex) {
     var car = (S.cars || []).filter(function (c) { return c.id === ex.own; })[0]; if (!car) return;
     G.busy = true; viewGarage(true);
-    api('POST', shareBody(car)).then(function (d) {
+    shareCar(car).then(function (d) {
       if (!(d && d.ok)) throw d || {};
-      car.remoteId = d.id; save();
       return api('POST', { action: 'addExp', carId: d.id, stars: ex.stars, tags: ex.tags, pos: ex.pos });
     }).then(function (d) {
       if (d && d.ok) { G.msg = ['ok', T('c_own_exp_ok')]; S.comm = null; G.busy = false; loadComm(true); }
@@ -776,7 +780,14 @@
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       S.cars = S.cars.filter(function (c) { return c.id !== id; }); if (S.activeCar === id) S.activeCar = S.cars[0] ? S.cars[0].id : null; save();
     }
-    else if (a === 'share') { send(shareBody(car), 'c_shared'); return; }
+    else if (a === 'share') {
+      G.busy = true; viewGarage(true);
+      shareCar(car).then(function (d) {
+        if (d && d.ok) { G.msg = ['ok', T(d.updated ? 'c_updated' : 'c_shared')]; S.comm = null; G.busy = false; loadComm(true); }
+        else { var ek = 'c_err_' + ((d && d.err) || 'x'); G.msg = ['err', T(ek in L.hu ? ek : 'c_err_x')]; }
+      }).catch(function () { G.msg = ['err', T('c_offline')]; }).then(function () { G.busy = false; viewGarage(true); });
+      return;
+    }
     else if (a === 'take') {
       S.cars = S.cars || []; var nc = { id: 'm' + Date.now().toString(36), make: comm.make, model: comm.model, yFrom: comm.yFrom, yTo: comm.yTo, front: comm.front, rear: comm.rear, fDepth: comm.fDepth || '', rDepth: comm.rDepth || '', fAlt: comm.fAlt || '', rAlt: comm.rAlt || '', fRing: comm.fRing || '', rRing: comm.rRing || '', huW: '' };
       S.cars.push(nc); S.activeCar = nc.id; save(); G.msg = ['ok', T('c_taken')];
