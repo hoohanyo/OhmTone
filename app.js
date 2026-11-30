@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.9.5';
+  var APP_VERSION = '1.0-rc';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -28,6 +28,8 @@
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     warn: '<path d="M12 3L2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+    project: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    check: '<path d="M4 12.5l5 5L20 6.5"/>',
     trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
@@ -47,6 +49,7 @@
       shape: 'round', pd: '10', pw: '5', ph: '25', np: '1', cabin: 'none', H: '380', D: '400', t: '18', brace: '0', dbl: false },
     spk: { size: '165', pos: 'front', depth: '', ring: '', hole: '', stype: 'comp', sens: '', rms: '', src: 'hu', pw: '18', sub: '1' },
     guide: { done: {}, open: 0 },
+    proj: { cur: null, open: 0 },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
     amp: { ampRms: '', spkRms: '', n: '1' },
@@ -69,7 +72,7 @@
       lang: (d && LANGS.indexOf(d.lang) > -1) ? d.lang : detectLang(), c: {} };
     Object.keys(DEF).forEach(function (k) { S.c[k] = Object.assign(clone(DEF[k]), d && d.c && d.c[k] ? d.c[k] : {}); });
     // 0.1 → 0.2: a DSP sorai korábban [név, érték] párok voltak
-    S.cars = (d && d.cars) || []; S.lastBackup = (d && d.lastBackup) || 0; S.activeCar = (d && d.activeCar) || null; S.comm = (d && d.comm) || null;
+    S.cars = (d && d.cars) || []; S.projects = (d && d.projects) || []; S.lastBackup = (d && d.lastBackup) || 0; S.activeCar = (d && d.activeCar) || null; S.comm = (d && d.comm) || null;
     S.device = (d && d.device) || (function () { var a = 'abcdefghijklmnopqrstuvwxyz0123456789', r = ''; for (var i = 0; i < 20; i++) r += a[Math.floor(Math.random() * a.length)]; return r; })();
     var ds = S.c.dsp; if (ds.rows) { ds.d = ds.rows.map(function (r) { return r[1] || ''; }); delete ds.rows; }
   }
@@ -283,6 +286,165 @@
     },
     out: function () {}
   };
+
+
+  /* ===== PROJEKT MÓD (rendszertervező) ===== */
+  var PDEF = { name: '', carId: '', hu: { w: '18', rca: '2' },
+    fr: { brand: '', size: '165', type: 'comp', sens: '', rms: '', ohm: '4', src: 'amp' },
+    rr: { on: '0', brand: '', size: '165', type: 'coax', sens: '', rms: '', ohm: '4', src: 'hu' },
+    sub: { on: '1', brand: '', n: '1', coils: '2', ohm: '4', rms: '', box: 'sealed', vb: '', fb: '' },
+    amp1: { name: '', ch: '4', r4: '', r2: '', cls: 'd' }, amp2: { on: '1', name: '', r1: '', r2: '', r4: '', cls: 'd' },
+    wire: { len: '5', gnd: '0.5', mat: 'cu' }, damp: { level: 'mid', doors: '4', size: 'mid' } };
+  function curProj() { var id = S.c.proj.cur; return (S.projects || []).filter(function (x) { return x.id === id; })[0] || null; }
+  function pget(o, path) { return path.split('.').reduce(function (a, k) { return a ? a[k] : undefined; }, o); }
+  function pset(o, path, v) { var ks = path.split('.'), last = ks.pop(), t = ks.reduce(function (a, k) { return a[k] = a[k] || {}; }, o); t[last] = v; }
+  function projNum(p) {
+    var n = function (v) { var x = num(v); return isFinite(x) ? x : 0; };
+    var eff = function (c) { return c === 'ab' ? 0.6 : 0.8; };
+    return { hu: { w: n(p.hu.w), rca: n(p.hu.rca) },
+      fr: { brand: p.fr.brand, size: p.fr.size, type: p.fr.type, sens: n(p.fr.sens), rms: n(p.fr.rms), ohm: n(p.fr.ohm) || 4, src: p.fr.src },
+      rr: { on: p.rr.on === '1', brand: p.rr.brand, size: p.rr.size, type: p.rr.type, sens: n(p.rr.sens), rms: n(p.rr.rms), ohm: n(p.rr.ohm) || 4, src: p.rr.src },
+      sub: { on: p.sub.on === '1', brand: p.sub.brand, n: n(p.sub.n) || 1, coils: n(p.sub.coils) || 1, ohm: n(p.sub.ohm) || 4, rms: n(p.sub.rms), box: p.sub.box, vb: n(p.sub.vb), fb: n(p.sub.fb) },
+      amp1: { name: p.amp1.name, ch: n(p.amp1.ch), r4: n(p.amp1.r4), r2: n(p.amp1.r2), eff: eff(p.amp1.cls) },
+      amp2: { on: p.amp2.on === '1', name: p.amp2.name, r1: n(p.amp2.r1), r2: n(p.amp2.r2), r4: n(p.amp2.r4), eff: eff(p.amp2.cls) },
+      wire: { len: n(p.wire.len) || 5, gnd: n(p.wire.gnd) || 0.5, mat: p.wire.mat }, damp: { level: p.damp.level, doors: n(p.damp.doors) || 4, size: p.damp.size } };
+  }
+  function projCar(p) { return (S.cars || []).filter(function (c) { return c.id === p.carId; })[0] || null; }
+  function projEval(p) { return C.projectEval(projNum(p), projCar(p)); }
+  function posName(pos) { return T(pos === 'fr' ? 'sh_front' : 'sh_rear'); }
+  function ckText(c) {
+    var a = Object.assign({}, c.a);
+    if (a.pos) a.pos = posName(a.pos);
+    if (a.car) a.car = sizeTxt(a.car);
+    if (a.coil) a.coil = T(a.coil === 'ser' ? 'in_ser' : 'in_par');
+    if (c.k === 'pc_sub_wiring') { a.how = impDesc({ groups: a.g, inGroup: a.k, coil: c.a.coil }, a.n); a.z = fmt(a.z, 2); a.coil = c.a.coil && a.n > 1 ? ' (' + a.coil + ')' : ''; }
+    if (a.alt !== undefined) a.alt = c.a.alt ? ' (' + T('with_adapter') + ': ' + sizeTxt(c.a.alt) + ')' : '';
+    return T(c.k, a);
+  }
+  function partText(x) {
+    if (x.k.indexOf('pt_box') === 0 && !x.a.vb) return T(x.k + '0');
+    var a = Object.assign({}, x.a);
+    if (a.s) a.s = sizeTxt(a.s); if (a.t) a.t = T(a.t === 'comp' ? 'st_comp' : 'st_coax');
+    if (a.mat) a.mat = T(a.mat === 'cca' ? 'mat_cca' : 'mat_cu');
+    if (a.len) a.len = fmt(num(a.len), 1); if (a.b !== undefined) a.b = fmt(a.b, 2); if (a.st !== undefined) a.st = fmt(a.st, 1);
+    var t = T(x.k, a);
+    return t.replace(/\s+–\s*$/, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').replace(/:\s*\(/, ' (').replace(/:\s*$/, '').trim();
+  }
+  function setText(x) { return T(x.k) + ': ' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + ' ' + x.u; }
+  var LV_IC = { err: 'warn', warn: 'warn', info: 'bulb', ok: 'check' };
+  function projSummary(p) {
+    var r = projEval(p), cnt = { err: 0, warn: 0 };
+    r.checks.forEach(function (c) { if (cnt[c.lvl] !== undefined) cnt[c.lvl]++; });
+    var h = '<div class="res">' + KV(T('ps_power'), fmt(r.outW, 0), 'W RMS', true) + KV(T('r_I'), r.I ? fmt(r.I, 0) : '–', 'A') +
+      (r.wire && r.wire.cable ? KV(T('r_cable'), fmt(r.wire.cable.mm, 0) + ' mm²', r.wire.cable.awg) + KV(T('r_fuse'), r.wire.fuse, 'A') : '') + '</div>';
+    h += '<h4>' + T('ps_checks') + '</h4>' + (r.checks.length ? r.checks.map(function (c) { return '<div class="pchk ' + c.lvl + '">' + ic(LV_IC[c.lvl]) + '<span>' + ckText(c) + '</span></div>'; }).join('') : MSG('info', T('ps_nochecks')));
+    if (r.set.length) h += '<h4>' + T('ps_settings') + '</h4><table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
+    if (r.parts.length) h += '<h4>' + T('ps_parts') + '</h4><ul class="plist">' + r.parts.map(function (x) { return '<li>' + esc(partText(x)) + '</li>'; }).join('') + '</ul>';
+    h += '<div class="row mt"><button class="btn ac" data-act="pprint">' + T('ps_print') + '</button><button class="btn" data-act="pcopy">' + T('ps_copy') + '</button></div><div id="pmsg"></div>';
+    return { html: h, cnt: cnt, r: r };
+  }
+  function projText(p) {
+    var r = projEval(p), car = projCar(p), L = [];
+    L.push('Tunify – ' + (p.name || T('pj_untitled')) + (car ? ' (' + carName(car) + ')' : ''));
+    L.push('', T('ps_checks') + ':'); r.checks.forEach(function (c) { L.push('- ' + ckText(c).replace(/<[^>]+>/g, '')); });
+    if (r.set.length) { L.push('', T('ps_settings') + ':'); r.set.forEach(function (x) { L.push('- ' + setText(x)); }); }
+    if (r.parts.length) { L.push('', T('ps_parts') + ':'); r.parts.forEach(function (x) { L.push('- ' + partText(x)); }); }
+    L.push('', 'Powered by Claude');
+    return L.join('\n');
+  }
+  function PF(path, label, unit, o) {
+    o = o || {}; var v = pget(curProj(), path);
+    return '<div class="fld' + (o.wide ? ' wide' : '') + '"><label>' + label + '</label><div class="inp"><input data-p="' + path + '" ' + (o.text ? 'autocomplete="off" maxlength="60"' : 'inputmode="decimal" autocomplete="off"') + ' placeholder="' + (o.ph || '') + '" value="' + esc(showVal(v)) + '">' + (unit ? '<span class="u">' + unit + '</span>' : '') + '</div></div>';
+  }
+  function PSEG(path, opts, chips) {
+    var v = String(pget(curProj(), path));
+    return '<div class="' + (chips ? 'chips' : 'seg') + '" data-pseg="' + path + '">' + opts.map(function (o) { return '<button class="' + (chips ? 'chip' : '') + (String(o[0]) === v ? ' on' : '') + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  }
+  function PL(label, inner, wide) { return '<div class="fld' + (wide === false ? '' : ' wide') + '"><label>' + label + '</label>' + inner + '</div>'; }
+  function sizeChips(path) { return PSEG(path, C.SPK.map(function (z) { return [z.id, z.cm.replace(',', dec()) + ' cm']; }), true); }
+  function spkSection(pos) {
+    return '<div class="fields">' + PF(pos + '.brand', T('pj_brand'), '', { text: true, wide: true, ph: T('ph_opt') }) +
+      PL(T('spk_size'), sizeChips(pos + '.size')) + PL(T('f_stype'), PSEG(pos + '.type', [['comp', T('st_comp')], ['coax', T('st_coax')]])) +
+      PF(pos + '.sens', T('f_sens'), 'dB') + PF(pos + '.rms', T('f_srms'), 'W') +
+      PL(T('pj_ohm'), PSEG(pos + '.ohm', [['2', '2 Ω'], ['4', '4 Ω']], true), false) +
+      PL(T('f_src'), PSEG(pos + '.src', [['hu', T('src_hu')], ['amp', T('src_amp')]])) + '</div>';
+  }
+  var PSECS = [
+    ['pj_s_base', function (p) {
+      return '<div class="fields">' + PF('name', T('pj_name'), '', { text: true, wide: true, ph: T('pj_name_ph') }) +
+        '<div class="fld wide"><label>' + T('pj_car') + '</label><div class="inp"><select data-psel="carId"><option value="">' + T('pj_nocar') + '</option>' + (S.cars || []).map(function (c) { return '<option value="' + c.id + '"' + (p.carId === c.id ? ' selected' : '') + '>' + esc(carName(c)) + '</option>'; }).join('') + '</select></div></div>' +
+        PF('hu.w', T('f_huw'), 'W') + PL(T('pj_rca'), PSEG('hu.rca', [['0', '0'], ['1', '1'], ['2', '2'], ['3', '3']], true), false) + '</div>' +
+        (!(S.cars || []).length ? MSG('info', T('pj_addcar')) : '');
+    }],
+    ['pj_s_front', function () { return spkSection('fr'); }],
+    ['pj_s_rear', function (p) { return PL(T('pj_rear_on'), PSEG('rr.on', [['0', T('pj_none')], ['1', T('pj_yes')]])) + (p.rr.on === '1' ? '<div class="mt">' + spkSection('rr') + '</div>' : ''); }],
+    ['pj_s_sub', function (p) {
+      if (p.sub.on !== '1') return PL(T('pj_sub_on'), PSEG('sub.on', [['0', T('pj_none')], ['1', T('pj_yes')]]));
+      return PL(T('pj_sub_on'), PSEG('sub.on', [['0', T('pj_none')], ['1', T('pj_yes')]])) + '<div class="fields mt">' + PF('sub.brand', T('pj_brand'), '', { text: true, wide: true, ph: T('ph_opt') }) +
+        PL(T('f_nspk'), PSEG('sub.n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], true), false) + PL(T('f_coil'), PSEG('sub.coils', [['1', 'SVC'], ['2', 'DVC']]), false) +
+        PL(T('f_ohm'), PSEG('sub.ohm', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω']], true), false) + PF('sub.rms', T('f_spkrms'), T('u_wpc')) +
+        PL(T('box_type'), PSEG('sub.box', [['sealed', T('t_sealed')], ['vented', T('t_vented')]])) +
+        PF('sub.vb', T('f_vbnet'), T('u_l')) + (p.sub.box === 'vented' ? PF('sub.fb', T('f_fb'), 'Hz') : '') + '</div>' +
+        '<div class="row mt"><button class="btn sm" data-open="box">' + T('box_name') + ' →</button><button class="btn sm" data-open="imp">' + T('imp_name') + ' →</button></div>';
+    }],
+    ['pj_s_amps', function (p) {
+      return '<h4>' + T('pj_amp1') + '</h4><div class="fields">' + PF('amp1.name', T('pj_brand'), '', { text: true, wide: true, ph: T('ph_opt') }) +
+        PL(T('pj_ch'), PSEG('amp1.ch', [['2', '2'], ['4', '4'], ['6', '6']], true), false) + PL(T('f_cls'), PSEG('amp1.cls', [['d', 'D'], ['ab', 'A/B']]), false) +
+        PF('amp1.r4', T('pj_rms_at', { o: 4 }), 'W') + PF('amp1.r2', T('pj_rms_at', { o: 2 }), 'W', { ph: T('ph_opt') }) + '</div>' +
+        (p.sub.on === '1' ? '<h4 class="mt">' + T('pj_amp2') + '</h4><div class="fields">' + PF('amp2.name', T('pj_brand'), '', { text: true, wide: true, ph: T('ph_opt') }) +
+        PF('amp2.r1', T('pj_rms_at', { o: 1 }), 'W', { ph: T('ph_opt') }) + PF('amp2.r2', T('pj_rms_at', { o: 2 }), 'W', { ph: T('ph_opt') }) + PF('amp2.r4', T('pj_rms_at', { o: 4 }), 'W', { ph: T('ph_opt') }) +
+        PL(T('f_cls'), PSEG('amp2.cls', [['d', 'D'], ['ab', 'A/B']]), false) + '</div>' : '') + '<div class="hint">' + T('pj_amp_hint') + '</div>';
+    }],
+    ['pj_s_wire', function () {
+      return '<div class="fields">' + PF('wire.len', T('f_len'), 'm') + PF('wire.gnd', T('f_gnd'), 'm') + PL(T('f_mat'), PSEG('wire.mat', [['cu', T('mat_cu')], ['cca', T('mat_cca')]])) + '</div>';
+    }],
+    ['pj_s_damp', function () {
+      return '<div class="fields">' + PL(T('f_level'), PSEG('damp.level', [['none', T('pj_none')], ['basic', T('lv_basic')], ['mid', T('lv_mid')], ['full', T('lv_full')]], true)) +
+        PL(T('f_doors'), PSEG('damp.doors', [['2', T('doors2')], ['4', T('doors4')]], true)) + PL(T('f_dsize'), PSEG('damp.size', [['small', T('ds_small')], ['mid', T('ds_mid')], ['large', T('ds_large')]])) + '</div>';
+    }]
+  ];
+  CALCS.proj = {
+    ic: 'project', hidden: true,
+    form: function (s) {
+      var p = curProj();
+      if (!p) {
+        var h = '<p class="intro">' + T('pj_intro') + '</p><div class="card">' + CARDH(T('pj_list')) + '<div class="row"><button class="btn ac" data-act="pnew">+ ' + T('pj_new') + '</button></div>';
+        (S.projects || []).forEach(function (x) {
+          var r = projEval(x), e = r.checks.filter(function (c) { return c.lvl === 'err'; }).length, w = r.checks.filter(function (c) { return c.lvl === 'warn'; }).length, car = projCar(x);
+          h += '<div class="car"><div class="car-t"><b>' + esc(x.name || T('pj_untitled')) + '</b>' + (e ? '<span class="tag no">' + e + ' ' + T('pj_errs') + '</span>' : w ? '<span class="tag warnt">' + w + ' ' + T('pj_warns') + '</span>' : '<span class="tag">OK</span>') + '</div>' +
+            '<div class="car-s">' + (car ? esc(carName(car)) + ' · ' : '') + fmt(r.outW, 0) + ' W RMS</div><div class="row mt"><button class="btn sm ac" data-act="popen" data-id="' + x.id + '">' + T('pj_open') + '</button><button class="btn sm" data-act="pdup" data-id="' + x.id + '">' + T('pj_dup') + '</button><button class="btn sm" data-act="pdel" data-id="' + x.id + '">' + T('delete') + '</button></div></div>';
+        });
+        if (!(S.projects || []).length) h += MSG('info', T('pj_empty'));
+        return h + '</div>';
+      }
+      var sm = projSummary(p);
+      var h2 = '<div class="card pstat" id="pstat">' + pstat(sm.cnt) + '</div>';
+      PSECS.forEach(function (sec, i) {
+        var open = s.open === i;
+        h2 += '<div class="card gstep' + (open ? ' open' : '') + '"><button class="ghead" data-popen="' + i + '"><span class="gnum">' + (i + 1) + '</span><span class="gtt"><b>' + T(sec[0]) + '</b></span><span class="gchev"></span></button>' + (open ? '<div class="pbody">' + sec[1](p) + '</div>' : '') + '</div>';
+      });
+      h2 += '<div class="card"><h3>' + T('ps_h') + '</h3><div id="psum">' + sm.html + '</div></div>';
+      h2 += '<div class="row"><button class="btn sm" data-act="pback">← ' + T('pj_list') + '</button></div>';
+      return h2;
+    },
+    out: function () {}
+  };
+  function pstat(cnt) {
+    return cnt.err ? MSG('err', T('pj_stat_err', { e: cnt.err, w: cnt.warn })) : cnt.warn ? MSG('warn', T('pj_stat_warn', { w: cnt.warn })) : MSG('ok', T('pj_stat_ok'));
+  }
+  function projRefresh() { var p = curProj(); if (!p) return; var sm = projSummary(p); var a = $('#psum'), b = $('#pstat'); if (a) a.innerHTML = sm.html; if (b) b.innerHTML = pstat(sm.cnt); }
+  function projNew(from) {
+    var ac = activeCar(), p = from ? clone(from) : clone(PDEF);
+    p.id = 'p' + Date.now().toString(36);
+    if (from) p.name = (from.name || T('pj_untitled')) + ' (2)';
+    else if (ac) {
+      p.carId = ac.id; p.name = ac.make + ' ' + ac.model;
+      if (ac.huW) p.hu.w = String(ac.huW);
+      if (ac.fAlt) p.fr.size = ac.fAlt; else if (ac.front && ac.front !== '-') p.fr.size = ac.front;
+      if (ac.rear && ac.rear !== '-') { p.rr.size = ac.rAlt || ac.rear; }
+    }
+    S.projects = S.projects || []; S.projects.push(p); S.c.proj.cur = p.id; S.c.proj.open = 0; save();
+  }
 
   /* ===== HANGSZÓRÓK ===== */
   function sizeLbl(z) { return z.cm.replace(',', dec()) + ' cm · ' + z.inch.replace(',', dec()); }
@@ -814,7 +976,7 @@
 
 
   /* ---------- biztonsági mentés fájlba / visszatöltés ---------- */
-  function backupData() { return { app: 'Tunify', v: APP_VERSION, at: new Date().toISOString(), data: { cars: S.cars || [], activeCar: S.activeCar, device: S.device, c: S.c } }; }
+  function backupData() { return { app: 'Tunify', v: APP_VERSION, at: new Date().toISOString(), data: { cars: S.cars || [], projects: S.projects || [], activeCar: S.activeCar, device: S.device, c: S.c } }; }
   function doBackup() {
     var json = JSON.stringify(backupData(), null, 1), name = 'tunify-mentes-' + new Date().toISOString().slice(0, 10) + '.json';
     var blob = new Blob([json], { type: 'application/json' });
@@ -842,6 +1004,7 @@
         var i = S.cars.map(function (x) { return x.id; }).indexOf(c.id);
         if (i > -1) { S.cars[i] = c; updated++; } else { S.cars.push(c); added++; }
       });
+      S.projects = S.projects || []; (d.projects || []).forEach(function (x) { if (!x || !x.id) return; var j = S.projects.map(function (y) { return y.id; }).indexOf(x.id); if (j > -1) S.projects[j] = x; else S.projects.push(x); });
       if (!S.activeCar && d.activeCar) S.activeCar = d.activeCar;
       if (d.device && /^[a-z0-9]{12,40}$/.test(d.device)) S.device = d.device; // így a saját közösségi bejegyzéseidet továbbra is javíthatod
       if (d.c) Object.keys(DEF).forEach(function (k) {
@@ -855,6 +1018,12 @@
     rd.readAsText(file);
   }
 
+  function printProj() {
+    var p = curProj(), sm = projSummary(p), car = projCar(p), el = $('#printArea');
+    if (!el) { el = document.createElement('div'); el.id = 'printArea'; document.body.appendChild(el); }
+    el.innerHTML = '<h1>Tunify – ' + esc(p.name || T('pj_untitled')) + '</h1>' + (car ? '<p>' + esc(carName(car)) + '</p>' : '') + '<p>' + new Date().toLocaleDateString(T('_loc')) + '</p>' + sm.html.split('<div class="row mt">')[0] + '<p class="pfoot">Powered by Claude</p>';
+    try { window.print(); } catch (e) { /* a böngésző nem enged nyomtatást */ }
+  }
   /* ---------- nézetek ---------- */
   var tab = 'tools';
   function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; $('#today').hidden = !!back; }
@@ -864,7 +1033,8 @@
     curId = null; setHeader('Tunify', T('app_sub'), false);
     var bars = [38, 62, 80, 92, 85, 70, 76, 60, 52, 58, 66, 48, 40, 46, 36, 30, 26, 22];
     mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span>' + APP_VERSION + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + (activeCar() ? T('lcd_car', { n: esc(carName(activeCar())) }) : T('hello')) + '</div><div class="spec" aria-hidden="true">' +
-      bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() + '<div class="grid">' +
+      bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() +
+      '<button class="tool gbanner" data-open="proj"><span class="ti">' + ic('project') + '</span><span class="tt"><b>' + T('pj_name_h') + '</b><span>' + T('pj_desc') + '</span></span><span class="tag">' + ((S.projects || []).length) + '</span></button>' + '<div class="grid">' +
       Object.keys(CALCS).filter(function (k) { return !CALCS[k].hidden; }).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
       '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
   }
@@ -945,6 +1115,13 @@
       else { G.exp[gt.parentNode.dataset.gseg] = gt.dataset.v; viewGarage(true); }
       return;
     }
+    var pso = e.target.closest('[data-popen],[data-pseg] [data-v]');
+    if (pso && curId === 'proj' && curProj()) {
+      var yy2 = window.scrollY;
+      if (pso.dataset.popen !== undefined) { var oi = +pso.dataset.popen; S.c.proj.open = S.c.proj.open === oi ? -1 : oi; }
+      else pset(curProj(), pso.parentNode.dataset.pseg, pso.dataset.v);
+      save(); viewCalc('proj'); window.scrollTo(0, yy2); return;
+    }
     var go_ = e.target.closest('[data-gopen]');
     if (go_ && curId === 'guide') { var gs = cur(), gi = +go_.dataset.gopen; gs.open = gs.open === gi ? -1 : gi; save(); var yy0 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy0); var el0 = $('.gstep.open'); if (el0 && el0.getBoundingClientRect().top < 60) el0.scrollIntoView({ block: 'start' }); return; }
     var lb = e.target.closest('#langBtn,[data-lang]');
@@ -965,6 +1142,20 @@
       save(); viewCalc(curId); return;
     }
     if (t.dataset.act === 'bksave') { doBackup(); return; }
+    if (t.dataset.act === 'pnew') { projNew(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'popen') { S.c.proj.cur = t.dataset.id; S.c.proj.open = -1; save(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'pdup') { projNew((S.projects || []).filter(function (x) { return x.id === t.dataset.id; })[0]); viewCalc('proj'); return; }
+    if (t.dataset.act === 'pdel') {
+      if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
+      S.projects = S.projects.filter(function (x) { return x.id !== t.dataset.id; }); save(); viewCalc('proj'); return;
+    }
+    if (t.dataset.act === 'pback') { S.c.proj.cur = null; save(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'pcopy') {
+      var txt = projText(curProj());
+      try { navigator.clipboard.writeText(txt).then(function () { $('#pmsg').innerHTML = MSG('ok', T('ps_copied')); }, function () { $('#pmsg').innerHTML = MSG('err', T('ps_copy_fail')); }); } catch (e2) { $('#pmsg').innerHTML = MSG('err', T('ps_copy_fail')); }
+      return;
+    }
+    if (t.dataset.act === 'pprint') { printProj(); return; }
     if (t.dataset.act === 'greset') {
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       S.c.guide = { done: {}, open: 0 }; save(); viewCalc('guide'); return;
@@ -992,10 +1183,11 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
-  document.addEventListener('change', function (e) { var t = e.target; if (t.id === 'bkfile' && t.files && t.files[0]) { doRestore(t.files[0]); t.value = ''; return; } if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.psel && curProj()) { pset(curProj(), t.dataset.psel, t.value); save(); var yy3 = window.scrollY; viewCalc('proj'); window.scrollTo(0, yy3); return; } if (t.id === 'bkfile' && t.files && t.files[0]) { doRestore(t.files[0]); t.value = ''; return; } if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
   document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.combo && G.edit) comboShow(e.target.dataset.combo, !e.target.value); });
   document.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.dataset.p && curId === 'proj' && curProj()) { pset(curProj(), t.dataset.p, t.value); save(); projRefresh(); return; }
     if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (t.dataset.combo) comboShow(t.dataset.combo); return; }
     if (t.dataset.gq) { G.q = t.value; clearTimeout(G.qt); G.qt = setTimeout(function () { viewGarage(true); var q = $('[data-gq]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); return; }
     if (!curId) return;
