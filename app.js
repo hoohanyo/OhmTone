@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '0.9.4';
+  var APP_VERSION = '0.9.5';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -69,7 +69,7 @@
       lang: (d && LANGS.indexOf(d.lang) > -1) ? d.lang : detectLang(), c: {} };
     Object.keys(DEF).forEach(function (k) { S.c[k] = Object.assign(clone(DEF[k]), d && d.c && d.c[k] ? d.c[k] : {}); });
     // 0.1 → 0.2: a DSP sorai korábban [név, érték] párok voltak
-    S.cars = (d && d.cars) || []; S.activeCar = (d && d.activeCar) || null; S.comm = (d && d.comm) || null;
+    S.cars = (d && d.cars) || []; S.lastBackup = (d && d.lastBackup) || 0; S.activeCar = (d && d.activeCar) || null; S.comm = (d && d.comm) || null;
     S.device = (d && d.device) || (function () { var a = 'abcdefghijklmnopqrstuvwxyz0123456789', r = ''; for (var i = 0; i < 20; i++) r += a[Math.floor(Math.random() * a.length)]; return r; })();
     var ds = S.c.dsp; if (ds.rows) { ds.d = ds.rows.map(function (r) { return r[1] || ''; }); delete ds.rows; }
   }
@@ -812,6 +812,49 @@
     viewGarage(true);
   }
 
+
+  /* ---------- biztonsági mentés fájlba / visszatöltés ---------- */
+  function backupData() { return { app: 'Tunify', v: APP_VERSION, at: new Date().toISOString(), data: { cars: S.cars || [], activeCar: S.activeCar, device: S.device, c: S.c } }; }
+  function doBackup() {
+    var json = JSON.stringify(backupData(), null, 1), name = 'tunify-mentes-' + new Date().toISOString().slice(0, 10) + '.json';
+    var blob = new Blob([json], { type: 'application/json' });
+    var done = function () { S.lastBackup = Date.now(); save(); viewSettings(); $('#bkmsg').innerHTML = MSG('ok', T('bk_saved', { f: name })); };
+    try {
+      var file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        navigator.share({ files: [file], title: name }).then(done).catch(function () { download(); });
+        return;
+      }
+    } catch (e) { /* megosztás nem elérhető */ }
+    download();
+    function download() { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); done(); }
+  }
+  // visszatöltés: összefésül, semmit nem töröl (az azonos autót a fájlban lévő írja felül)
+  function doRestore(file) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var b; try { b = JSON.parse(rd.result); } catch (e) { b = null; }
+      if (!b || b.app !== 'Tunify' || !b.data) { $('#bkmsg').innerHTML = MSG('err', T('bk_bad')); return; }
+      var d = b.data, added = 0, updated = 0;
+      S.cars = S.cars || [];
+      (d.cars || []).forEach(function (c) {
+        if (!c || !c.id || !c.make) return;
+        var i = S.cars.map(function (x) { return x.id; }).indexOf(c.id);
+        if (i > -1) { S.cars[i] = c; updated++; } else { S.cars.push(c); added++; }
+      });
+      if (!S.activeCar && d.activeCar) S.activeCar = d.activeCar;
+      if (d.device && /^[a-z0-9]{12,40}$/.test(d.device)) S.device = d.device; // így a saját közösségi bejegyzéseidet továbbra is javíthatod
+      if (d.c) Object.keys(DEF).forEach(function (k) {
+        if (!d.c[k]) return;
+        if (k === 'guide') { var g = S.c.guide; Object.keys(d.c.guide.done || {}).forEach(function (x) { g.done[x] = 1; }); }
+        else S.c[k] = Object.assign(clone(DEF[k]), d.c[k]);
+      });
+      save(); viewSettings();
+      $('#bkmsg').innerHTML = MSG('ok', T('bk_restored', { a: added, u: updated }));
+    };
+    rd.readAsText(file);
+  }
+
   /* ---------- nézetek ---------- */
   var tab = 'tools';
   function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; $('#today').hidden = !!back; }
@@ -839,6 +882,10 @@
     curId = null; setHeader(T('set_title'), '', false);
     mount('<div class="card"><h3>' + T('set_look') + '</h3><div class="seg" data-theme-seg><button data-v="light"' + (S.theme === 'light' ? ' class="on"' : '') + '>' + T('light') + '</button><button data-v="dark"' + (S.theme === 'dark' ? ' class="on"' : '') + '>' + T('dark') + '</button></div></div>' +
       '<div class="card"><h3>' + T('set_data') + '</h3><p class="intro" style="margin:0 0 10px">' + T('set_data_txt') + '</p><button class="btn" data-act="reset"><span style="display:inline-block;width:16px;vertical-align:-3px">' + ic('trash') + '</span> ' + T('btn_reset') + '</button></div>' +
+      '<div class="card"><h3>' + T('bk_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('bk_txt') + '</p>' +
+      '<div class="row"><button class="btn ac" data-act="bksave">' + T('bk_save') + '</button><label class="btn" for="bkfile">' + T('bk_load') + '</label><input type="file" id="bkfile" accept=".json,application/json" hidden></div>' +
+      (S.lastBackup ? '<div class="hint">' + T('bk_last', { d: new Date(S.lastBackup).toLocaleDateString(T('_loc')) }) + '</div>' : '<div class="hint">' + T('bk_never') + '</div>') +
+      '<div id="bkmsg"></div></div>' +
       '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0">' + T('about_txt') + '</p></div>' +
       '<div class="ver">Tunify ' + APP_VERSION + '<br>Powered by Claude</div>');
   }
@@ -917,6 +964,7 @@
       if (c.exampleFn) c.exampleFn(cur()); else Object.keys(c.example).forEach(function (k) { cur()[k] = toIn(c.example[k]); });
       save(); viewCalc(curId); return;
     }
+    if (t.dataset.act === 'bksave') { doBackup(); return; }
     if (t.dataset.act === 'greset') {
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       S.c.guide = { done: {}, open: 0 }; save(); viewCalc('guide'); return;
@@ -944,7 +992,7 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
-  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.id === 'bkfile' && t.files && t.files[0]) { doRestore(t.files[0]); t.value = ''; return; } if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
   document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.combo && G.edit) comboShow(e.target.dataset.combo, !e.target.value); });
   document.addEventListener('input', function (e) {
     var t = e.target;
