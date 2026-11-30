@@ -379,3 +379,67 @@ html{background:#08090b}html:not([data-theme="dark"]){background:#c9cdd3}body{ba
   #printArea table.t td{border-bottom:1px solid #ccc}#printArea .pfoot{margin-top:18pt;color:#666;font-size:9pt}
   html,body{background:#fff!important}#bgscene{display:none!important}
 }
+
+.pchk.todo{color:var(--ac);background:var(--ac2)}.tag.todo{background:var(--ac2);color:var(--ac)}
+
+.car.comm{padding:0}.car.comm>*:not(.chead){margin-left:12px;margin-right:12px}.car.comm.open{padding-bottom:12px}
+.chead{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:10px 12px;text-align:left;cursor:pointer;color:var(--tx)}
+.ctt{flex:1;min-width:0;display:flex;flex-direction:column}.ctt b{font-size:14.5px}.ctt small{color:var(--mu);font-size:12px;margin-top:2px}
+.car.comm.open .gchev{transform:rotate(-135deg)}
+
+/* ===== 1.1: főoldali szakaszok, kérdőív, minták, bekötési rajz, hangteszt, szabásvázlat ===== */
+h2.sect{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mu);margin:18px 2px 10px;font-weight:700}
+.banners .gbanner{position:relative}
+.bi{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px}.bi svg{width:16px;height:16px}
+.wzopts{display:grid;gap:8px;margin-top:6px}
+.wzo{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:11px 13px;cursor:pointer;color:var(--tx)}
+.wzo b{font-size:14.5px}.wzo span{font-size:12.5px;color:var(--mu)}
+.wzo.on,.wzo:active{border-color:var(--ac);background:var(--ac2)}
+.tplc{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);background:var(--card2);border-radius:13px;padding:12px;margin-top:9px}
+.tplc.rec{border-color:var(--ac);box-shadow:0 0 16px -6px rgba(255,160,30,.55)}
+.tplc .ti{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#ffd27a,#f59e0b 45%,#a85d00 100%);color:#2a1700}
+.tplc .ti svg{width:21px;height:21px}
+.tplb{min-width:0;flex:1}.tplb b{font-size:15px}.tplb p{margin:3px 0 9px;font-size:12.8px;color:var(--mu);line-height:1.4}
+.wbox{border:1px solid var(--line);border-radius:12px;background:var(--card2);box-shadow:var(--well,none);padding:6px}
+svg.wiring{display:block;width:100%;height:auto;font-family:inherit}
+svg.wiring .bx rect{fill:var(--card);stroke:var(--line);stroke-width:1.2}
+svg.wiring .bx.amp rect,svg.wiring .bx.hu rect{stroke:var(--ac)}
+svg.wiring .bx.bat rect{stroke:#e53935}
+svg.wiring text{fill:var(--tx);font-size:11px;font-weight:700}
+svg.wiring text.s{fill:var(--mu);font-size:9px;font-weight:500}
+svg.wiring .w .wl{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+svg.wiring .w .wh{fill:none;stroke:transparent;stroke-width:16;cursor:pointer;pointer-events:stroke}
+svg.wiring .w.pw .wl{stroke:#e53935;stroke-width:4}
+svg.wiring .w.gn .wl{stroke:var(--mu);stroke-width:4}
+svg.wiring .w.rm .wl{stroke:#1e88e5;stroke-width:2}
+svg.wiring .w.sg .wl{stroke:#43a047;stroke-width:2.4;stroke-dasharray:5 3}
+svg.wiring .w.sp .wl{stroke:#ff9800;stroke-width:2.6}
+svg.wiring .w.sel .wl{stroke-width:6;filter:drop-shadow(0 0 4px currentColor)}
+svg.wiring .gnd path{fill:none;stroke:var(--mu);stroke-width:2.4;stroke-linecap:round}
+svg.wiring text.lg{font-size:10px}
+.wtip{border-left:4px solid var(--ac);background:var(--card2);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13.5px;line-height:1.45}
+.wtip b{display:block;margin-bottom:3px}
+.wtip.pw{border-color:#e53935}.wtip.gn{border-color:var(--mu)}.wtip.rm{border-color:#1e88e5}.wtip.sg{border-color:#43a047}.wtip.sp{border-color:#ff9800}
+#wtip>.msg{margin-top:10px}
+.shurl{width:100%;margin-top:8px;font-size:12px;padding:8px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--tx)}
+.tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}.tgrid.one{grid-template-columns:1fr}
+@media(min-width:520px){.tgrid:not(.two):not(.one){grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tbtn{border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--tx);min-width:0}
+.tbtn b{font-size:15px}.tbtn small{font-size:11px;color:var(--mu);text-align:center}
+.tbtn.on{border-color:var(--ac);background:var(--ac2);color:var(--ac);box-shadow:0 0 14px -4px rgba(255,160,30,.7)}
+.tbtn.on b{animation:tnpulse 1s ease-in-out infinite}
+@keyframes tnpulse{50%{opacity:.45}}
+.tnlcd{margin-top:12px}.tnlcd .l2{font-size:26px;letter-spacing:2px}
+.tnstop{width:100%}
+.range{width:100%;accent-color:var(--ac)}
+svg.cutsvg{display:block;width:100%;height:auto;margin-top:6px}
+svg.cutsvg rect{fill:var(--ac2);stroke:var(--ac);stroke-width:1.2}
+svg.cutsvg text{fill:var(--tx);font-size:10px;font-weight:700}svg.cutsvg text.s{fill:var(--mu);font-size:8.5px;font-weight:500}
+@media print{
+  #printArea .wbox{border:1px solid #999;background:#fff;box-shadow:none;page-break-inside:avoid;max-width:12cm}
+  #printArea svg.wiring .bx rect{fill:#fff;stroke:#555}#printArea svg.wiring text{fill:#000}#printArea svg.wiring text.s{fill:#444}
+  #printArea svg.wiring .w.gn .wl,#printArea svg.wiring .gnd path{stroke:#333}
+}
+svg.wiring .bx.dist text,svg.wiring .bx.fuse text{font-size:8.5px}
+svg.wiring .bx.loc text{font-size:10px}

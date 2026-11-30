@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.0-rc';
+  var APP_VERSION = '1.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -30,7 +30,13 @@
     warn: '<path d="M12 3L2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
     project: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
-    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    wave: '<path d="M2 12h3l2-6 3 12 3-15 3 15 2-6h4"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+    wand: '<path d="M4 20L15 9"/><path d="M14 4v3M19 9h-3M17.5 5.5l-2 2M18 2.5v1M21.5 6h-1"/>',
+    plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
 
@@ -50,6 +56,7 @@
     spk: { size: '165', pos: 'front', depth: '', ring: '', hole: '', stype: 'comp', sens: '', rms: '', src: 'hu', pw: '18', sub: '1' },
     guide: { done: {}, open: 0 },
     proj: { cur: null, open: 0 },
+    tone: { vol: '0.25' },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
     amp: { ampRms: '', spkRms: '', n: '1' },
@@ -185,6 +192,8 @@
         if (r.port.len > 0 && inner > 0 && r.port.len > inner - 2 * num(s.t) / 10 - 5) h += MSG('info', T('i_port_bend'));
       }
       h += '</div>';
+      var tp = curProj() || (S.projects || []).slice(-1)[0];
+      if (tp && r.vb > 0) h += '<div class="card"><h3>' + T('bx_proj_h') + '</h3><div class="row"><button class="btn sm ac" data-act="box2proj" data-id="' + tp.id + '">' + T('bx_to_proj', { n: esc(tp.name || T('pj_untitled')) }) + '</button></div><div id="b2p"></div></div>';
       $('#out').innerHTML = h;
       this.chart(s, r);
       this.dims(s, r);
@@ -217,7 +226,7 @@
       var h = '<div class="res mt">' + KV(T('r_W'), fmt(d.W, 0), 'mm', true) + KV(T('r_gross'), fmt(d.gross, 1), T('u_l')) + KV(T('r_ext'), fmt(num(s.H), 0) + ' × ' + fmt(num(s.D), 0) + ' × ' + fmt(d.W, 0), 'mm') + '</div>';
       if (num(s.sd) > 0 && d.wi < 2 * 10 * Math.sqrt(num(s.sd) / Math.PI) + 20) h += MSG('warn', T('w_narrow'));
       h += '<table class="t mt"><tr><th>' + T('th_panel') + '</th><th class="n">' + T('th_pcs') + '</th><th class="n">' + T('th_size') + '</th></tr>' + d.cut.map(function (c) { return '<tr><td>' + T(c.name) + '</td><td class="n">' + c.db + '</td><td class="n">' + fmt(c.a, 0) + ' × ' + fmt(c.b, 0) + '</td></tr>'; }).join('') + '</table>';
-      h += '<div class="hint">' + T('dims_hint', { n: d.note ? T(d.note) : '' }) + '</div>';
+      h += '<div class="hint">' + T('dims_hint', { n: d.note ? T(d.note) : '' }) + '</div>' + cutSheet(d.cut);
       el.innerHTML = h;
     }
   };
@@ -310,7 +319,7 @@
       wire: { len: n(p.wire.len) || 5, gnd: n(p.wire.gnd) || 0.5, mat: p.wire.mat }, damp: { level: p.damp.level, doors: n(p.damp.doors) || 4, size: p.damp.size } };
   }
   function projCar(p) { return (S.cars || []).filter(function (c) { return c.id === p.carId; })[0] || null; }
-  function projEval(p) { return C.projectEval(projNum(p), projCar(p)); }
+  function projEval(p, car) { return C.projectEval(projNum(p), car === undefined ? projCar(p) : car); }
   function posName(pos) { return T(pos === 'fr' ? 'sh_front' : 'sh_rear'); }
   function ckText(c) {
     var a = Object.assign({}, c.a);
@@ -331,16 +340,16 @@
     return t.replace(/\s+–\s*$/, '').replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').replace(/:\s*\(/, ' (').replace(/:\s*$/, '').trim();
   }
   function setText(x) { return T(x.k) + ': ' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + ' ' + x.u; }
-  var LV_IC = { err: 'warn', warn: 'warn', info: 'bulb', ok: 'check' };
-  function projSummary(p) {
-    var r = projEval(p), cnt = { err: 0, warn: 0 };
+  var LV_IC = { err: 'warn', warn: 'warn', todo: 'edit', info: 'bulb', ok: 'check' };
+  function projSummary(p, car, ro) {
+    var r = projEval(p, car), cnt = { err: 0, warn: 0, todo: 0 };
     r.checks.forEach(function (c) { if (cnt[c.lvl] !== undefined) cnt[c.lvl]++; });
     var h = '<div class="res">' + KV(T('ps_power'), fmt(r.outW, 0), 'W RMS', true) + KV(T('r_I'), r.I ? fmt(r.I, 0) : '–', 'A') +
       (r.wire && r.wire.cable ? KV(T('r_cable'), fmt(r.wire.cable.mm, 0) + ' mm²', r.wire.cable.awg) + KV(T('r_fuse'), r.wire.fuse, 'A') : '') + '</div>';
     h += '<h4>' + T('ps_checks') + '</h4>' + (r.checks.length ? r.checks.map(function (c) { return '<div class="pchk ' + c.lvl + '">' + ic(LV_IC[c.lvl]) + '<span>' + ckText(c) + '</span></div>'; }).join('') : MSG('info', T('ps_nochecks')));
     if (r.set.length) h += '<h4>' + T('ps_settings') + '</h4><table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
     if (r.parts.length) h += '<h4>' + T('ps_parts') + '</h4><ul class="plist">' + r.parts.map(function (x) { return '<li>' + esc(partText(x)) + '</li>'; }).join('') + '</ul>';
-    h += '<div class="row mt"><button class="btn ac" data-act="pprint">' + T('ps_print') + '</button><button class="btn" data-act="pcopy">' + T('ps_copy') + '</button></div><div id="pmsg"></div>';
+    if (!ro) h += '<div class="row mt"><button class="btn ac" data-act="pprint">' + T('ps_print') + '</button><button class="btn" data-act="pcopy">' + T('ps_copy') + '</button><button class="btn" data-act="pshare"><span class="bi">' + ic('share') + '</span>' + T('sh_link') + '</button></div><div id="pmsg"></div>';
     return { html: h, cnt: cnt, r: r };
   }
   function projText(p) {
@@ -407,37 +416,45 @@
     ic: 'project', hidden: true,
     form: function (s) {
       var p = curProj();
+      if (!p && WZ && window.TTPL) return wizardHTML();
       if (!p) {
         var h = '<p class="intro">' + T('pj_intro') + '</p><div class="card">' + CARDH(T('pj_list')) + '<div class="row"><button class="btn ac" data-act="pnew">+ ' + T('pj_new') + '</button></div>';
         (S.projects || []).forEach(function (x) {
-          var r = projEval(x), e = r.checks.filter(function (c) { return c.lvl === 'err'; }).length, w = r.checks.filter(function (c) { return c.lvl === 'warn'; }).length, car = projCar(x);
-          h += '<div class="car"><div class="car-t"><b>' + esc(x.name || T('pj_untitled')) + '</b>' + (e ? '<span class="tag no">' + e + ' ' + T('pj_errs') + '</span>' : w ? '<span class="tag warnt">' + w + ' ' + T('pj_warns') + '</span>' : '<span class="tag">OK</span>') + '</div>' +
+          var r = projEval(x), e = r.checks.filter(function (c) { return c.lvl === 'err'; }).length, w = r.checks.filter(function (c) { return c.lvl === 'warn'; }).length, td = r.checks.filter(function (c) { return c.lvl === 'todo'; }).length, car = projCar(x);
+          h += '<div class="car"><div class="car-t"><b>' + esc(x.name || T('pj_untitled')) + '</b>' + (e ? '<span class="tag no">' + e + ' ' + T('pj_errs') + '</span>' : w ? '<span class="tag warnt">' + w + ' ' + T('pj_warns') + '</span>' : td ? '<span class="tag todo">' + T('pj_todo_tag') + '</span>' : '<span class="tag">OK</span>') + '</div>' +
             '<div class="car-s">' + (car ? esc(carName(car)) + ' · ' : '') + fmt(r.outW, 0) + ' W RMS</div><div class="row mt"><button class="btn sm ac" data-act="popen" data-id="' + x.id + '">' + T('pj_open') + '</button><button class="btn sm" data-act="pdup" data-id="' + x.id + '">' + T('pj_dup') + '</button><button class="btn sm" data-act="pdel" data-id="' + x.id + '">' + T('delete') + '</button></div></div>';
         });
         if (!(S.projects || []).length) h += MSG('info', T('pj_empty'));
         return h + '</div>';
       }
       var sm = projSummary(p);
-      var h2 = '<div class="card pstat" id="pstat">' + pstat(sm.cnt) + '</div>';
+      var h2 = (p.tpl ? '<div class="card">' + MSG('info', T('tpl_note', { n: T('tpl_' + p.tpl + '_n') })) + '<div class="row mt"><button class="btn sm" data-act="tplok">' + T('tpl_ok') + '</button></div></div>' : '') +
+        '<div class="card pstat" id="pstat">' + pstat(sm.cnt) + '</div>';
       PSECS.forEach(function (sec, i) {
         var open = s.open === i;
         h2 += '<div class="card gstep' + (open ? ' open' : '') + '"><button class="ghead" data-popen="' + i + '"><span class="gnum">' + (i + 1) + '</span><span class="gtt"><b>' + T(sec[0]) + '</b></span><span class="gchev"></span></button>' + (open ? '<div class="pbody">' + sec[1](p) + '</div>' : '') + '</div>';
       });
-      h2 += '<div class="card"><h3>' + T('ps_h') + '</h3><div id="psum">' + sm.html + '</div></div>';
+      h2 += '<div class="card"><h3>' + T('ps_h') + '</h3><div id="psum">' + sm.html + '</div></div>' + wiringHTML(p);
       h2 += '<div class="row"><button class="btn sm" data-act="pback">← ' + T('pj_list') + '</button></div>';
       return h2;
     },
     out: function () {}
   };
   function pstat(cnt) {
-    return cnt.err ? MSG('err', T('pj_stat_err', { e: cnt.err, w: cnt.warn })) : cnt.warn ? MSG('warn', T('pj_stat_warn', { w: cnt.warn })) : MSG('ok', T('pj_stat_ok'));
+    if (cnt.err) return MSG('err', T('pj_stat_err', { e: cnt.err, w: cnt.warn }));
+    if (cnt.warn) return MSG('warn', T('pj_stat_warn', { w: cnt.warn }));
+    if (cnt.todo) return MSG('info', T('pj_stat_todo', { n: cnt.todo }));
+    return MSG('ok', T('pj_stat_ok'));
   }
   function projRefresh() { var p = curProj(); if (!p) return; var sm = projSummary(p); var a = $('#psum'), b = $('#pstat'); if (a) a.innerHTML = sm.html; if (b) b.innerHTML = pstat(sm.cnt); }
-  function projNew(from) {
+  function projNew(from, ov, tid) {
     var ac = activeCar(), p = from ? clone(from) : clone(PDEF);
+    if (ov && window.TTPL) { window.TTPL.apply(p, ov); p.tpl = tid || ''; }
+    if (from) delete p.tpl;
     p.id = 'p' + Date.now().toString(36);
     if (from) p.name = (from.name || T('pj_untitled')) + ' (2)';
-    else if (ac) {
+    else if (tid && !ac) p.name = T('tpl_' + tid + '_n');
+    if (!from && ac) {
       p.carId = ac.id; p.name = ac.make + ' ' + ac.model;
       if (ac.huW) p.hu.w = String(ac.huW);
       if (ac.fAlt) p.fr.size = ac.fAlt; else if (ac.front && ac.front !== '-') p.fr.size = ac.front;
@@ -446,10 +463,138 @@
     S.projects = S.projects || []; S.projects.push(p); S.c.proj.cur = p.id; S.c.proj.open = 0; save();
   }
 
+
+  /* ----- mintarendszerek és indító kérdőív ----- */
+  var WZ = null; // { step, a:{}, mode:null|'tpl' } – csak a képernyőn él, nem mentjük
+  function tplCard(t, rec) {
+    return '<div class="tplc' + (rec ? ' rec' : '') + '"><span class="ti">' + ic(t.ic) + '</span><div class="tplb"><b>' + T('tpl_' + t.id + '_n') + '</b><p>' + T('tpl_' + t.id + '_d') + '</p>' +
+      '<button class="btn sm ac" data-act="wzmake" data-tpl="' + t.id + '"' + (rec ? ' data-rec="1"' : '') + '>' + T(rec ? 'wz_make' : 'tpl_pick') + '</button></div></div>';
+  }
+  function wizardHTML() {
+    var TP = window.TTPL, Q = TP.QUESTIONS, h = '';
+    if (WZ.mode === 'tpl') {
+      h += '<p class="intro">' + T('tpl_intro') + '</p><div class="card">' + CARDH(T('tpl_h')) + TP.TPL.map(function (t) { return tplCard(t); }).join('') + '</div>';
+    } else if (WZ.step < Q.length) {
+      var q = Q[WZ.step];
+      h += '<p class="intro">' + T('wz_intro') + '</p><div class="card wz"><div class="row" style="justify-content:space-between"><b>' + T('wz_step', { n: WZ.step + 1, t: Q.length }) + '</b></div><div class="bar"><i style="width:' + Math.round(WZ.step / Q.length * 100) + '%"></i></div>' +
+        '<h3 class="mt">' + T('wz_q_' + q.k) + '</h3><div class="wzopts">' + q.a.map(function (v) {
+          return '<button class="wzo' + (WZ.a[q.k] === v ? ' on' : '') + '" data-wz="' + v + '"><b>' + T('wz_a_' + q.k + '_' + v) + '</b><span>' + T('wz_d_' + q.k + '_' + v) + '</span></button>';
+        }).join('') + '</div>' + (WZ.step ? '<div class="row mt"><button class="btn sm" data-act="wzback">← ' + T('wz_back') + '</button></div>' : '') + '</div>';
+    } else {
+      var rec = TP.recommend(WZ.a);
+      h += '<div class="card">' + CARDH(T('wz_rec')) + tplCard(TP.byId(rec.tpl), true) + rec.notes.map(function (k) { return MSG('info', T(k)); }).join('') +
+        '<div class="row mt"><button class="btn sm" data-act="wzback">← ' + T('wz_back') + '</button><button class="btn sm" data-act="wztpl">' + T('wz_other') + '</button></div></div>';
+    }
+    h += '<div class="row mt"><button class="btn sm" data-act="wzcancel">' + T('cancel') + '</button>' +
+      (WZ.mode === 'tpl' ? '<button class="btn sm" data-act="wzstart">' + T('wz_to_wiz') + '</button>' : '<button class="btn sm" data-act="wztpl">' + T('wz_to_tpl') + '</button>') +
+      '<button class="btn sm" data-act="wzempty">' + T('wz_empty') + '</button></div>';
+    return h;
+  }
+
+  /* ----- bekötési rajz ----- */
+  function wiringModel(p) {
+    var n = projNum(p), a1 = n.fr.src === 'amp' || (n.rr.on && n.rr.src === 'amp'), a2 = n.sub.on;
+    return { amp1: a1, amp2: a2, dist: a1 && a2, loc: (a1 || a2) && !n.hu.rca,
+      fr: { src: n.fr.src, comp: n.fr.type === 'comp' }, rr: n.rr.on ? { src: n.rr.src, comp: n.rr.type === 'comp' } : null, sub: n.sub.on ? { n: n.sub.n } : null };
+  }
+  var WIRE = null; // az utoljára rajzolt vezetékek (a koppintáshoz)
+  function wiringSVG(p) { return window.TWire ? window.TWire.build(wiringModel(p), T) : null; }
+  function wiringHTML(p, car) {
+    var w = wiringSVG(p); if (!w) return '';
+    WIRE = { wires: w.wires, p: p, car: car };
+    return '<div class="card"><h3>' + T('wr_h') + '</h3><p class="intro" style="margin:0 0 8px">' + T('wr_intro') + '</p><div class="wbox">' + w.svg + '</div><div id="wtip">' + MSG('info', T('wr_tap')) + '</div></div>';
+  }
+  function wireTip(i) {
+    var x = WIRE && WIRE.wires[i]; if (!x) return '';
+    var r = projEval(WIRE.p, WIRE.car), n = projNum(WIRE.p), cab = r.wire && r.wire.cable;
+    var a = { mm: cab ? fmt(cab.mm, 0) : '–', awg: cab ? cab.awg : '', fuse: r.wire && r.wire.fuse ? r.wire.fuse : '–', len: fmt(n.wire.len, 1), i: r.I ? fmt(r.I, 0) : '–', pos: x.a.pos ? T('wp_' + x.a.pos) : '', n: Math.max(1, (n.fr.src === 'amp' ? 1 : 0) + (n.rr.on && n.rr.src === 'amp' ? 1 : 0)) + (n.sub.on ? 1 : 0) };
+    var body = T(x.k, a);
+    if (x.k === 'wr_sub') { var c = r.checks.filter(function (k) { return k.k === 'pc_sub_wiring'; })[0]; body = c ? ckText(c) + ' ' + T('wr_sub_cable') : T('wr_sub_nohow'); }
+    if ((x.k === 'wr_power' || x.k === 'wr_power_br' || x.k === 'wr_bat') && !cab) body += ' ' + T('wr_need_amp');
+    return '<div class="wtip ' + x.cls + '"><b>' + T(x.k + '_t', a) + '</b><div>' + body + '</div></div>';
+  }
+
+  /* ----- megosztás linkkel (csak olvasható) ----- */
+  function b64e(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
+  var CAR_F = ['make', 'model', 'yFrom', 'yTo', 'front', 'rear', 'fAlt', 'rAlt', 'fRing', 'rRing', 'fDepth', 'rDepth', 'huW'];
+  function shareURL(p) {
+    var car = projCar(p), o = { v: 1, p: {} };
+    Object.keys(PDEF).forEach(function (k) { if (k !== 'carId') o.p[k] = p[k]; });
+    if (car) { o.c = {}; CAR_F.forEach(function (f) { if (car[f] !== undefined && car[f] !== '' && car[f] !== '-') o.c[f] = car[f]; }); }
+    return location.origin + location.pathname + '#p=' + b64e(JSON.stringify(o));
+  }
+  // a linkből jött adat idegen: csak az ismert mezőket vesszük át, szövegként, hosszkorláttal
+  function cleanShared(o) {
+    if (!o || o.v !== 1 || !o.p || typeof o.p !== 'object') return null;
+    var p = clone(PDEF);
+    Object.keys(PDEF).forEach(function (k) {
+      if (k === 'carId') return;
+      if (typeof PDEF[k] === 'string') { if (typeof o.p[k] === 'string') p[k] = o.p[k].slice(0, 60); return; }
+      var src = o.p[k]; if (!src || typeof src !== 'object') return;
+      Object.keys(PDEF[k]).forEach(function (f) { var v = src[f]; if (typeof v === 'string' || typeof v === 'number') p[k][f] = String(v).slice(0, 60); });
+    });
+    var car = null, ids = C.SPK.map(function (z) { return z.id; });
+    var c = o.c;
+    if (c && typeof c === 'object' && okName(c.make, 2) && okName(c.model, 1)) {
+      var yF = parseInt(c.yFrom, 10), yT = parseInt(c.yTo, 10), nn = function (v, mx) { var x = parseInt(v, 10); return x > 0 && x <= mx ? x : ''; };
+      car = { make: String(c.make).trim(), model: String(c.model).trim(), yFrom: yF >= 1960 && yF < 2100 ? yF : '', yTo: yT >= 1960 && yT < 2100 ? yT : '' };
+      if (!car.yTo) car.yTo = car.yFrom;
+      ['front', 'rear'].forEach(function (f) { car[f] = ids.indexOf(String(c[f])) > -1 ? String(c[f]) : '-'; });
+      ['fAlt', 'rAlt'].forEach(function (f) { car[f] = ids.indexOf(String(c[f])) > -1 ? String(c[f]) : ''; });
+      car.fRing = nn(c.fRing, 60); car.rRing = nn(c.rRing, 60); car.fDepth = nn(c.fDepth, 200); car.rDepth = nn(c.rDepth, 200); car.huW = nn(c.huW, 200);
+    }
+    return { p: p, car: car };
+  }
+  var SHARED = null, SHARED_BAD = false;
+  CALCS.shared = {
+    ic: 'share', hidden: true,
+    form: function () {
+      if (!SHARED) return info(T(SHARED_BAD ? 'sh_bad' : 'sh_none'));
+      var p = SHARED.p, car = SHARED.car, sm = projSummary(p, car, true);
+      return '<div class="card"><h3>' + esc(p.name || T('pj_untitled')) + '</h3>' + (car ? '<p class="intro" style="margin:0 0 8px">' + esc(carName(car)) + '</p>' : '') + MSG('info', T('sh_ro')) +
+        '<div class="row mt"><button class="btn ac" data-act="shimport">' + T('sh_import') + '</button></div></div>' +
+        '<div class="card pstat">' + pstat(sm.cnt) + '</div><div class="card"><h3>' + T('ps_h') + '</h3>' + sm.html + '</div>' + wiringHTML(p, car);
+    },
+    out: function () {}
+  };
+  function importShared() {
+    var p = clone(SHARED.p), car = SHARED.car;
+    p.id = 'p' + Date.now().toString(36); p.carId = '';
+    if (car) {
+      var ex = (S.cars || []).filter(function (c) { return c.make === car.make && c.model === car.model && String(c.yFrom) === String(car.yFrom); })[0];
+      if (!ex) { ex = Object.assign({ id: 'm' + Date.now().toString(36), note: '', remoteId: '' }, car); S.cars = S.cars || []; S.cars.push(ex); if (!S.activeCar) S.activeCar = ex.id; }
+      p.carId = ex.id;
+    }
+    S.projects = S.projects || []; S.projects.push(p); S.c.proj.cur = p.id; S.c.proj.open = -1; SHARED = null; save();
+    history.replaceState({ calc: 'proj' }, ''); viewCalc('proj');
+  }
+
+
+  /* szabásvázlat: a lapok méretarányosan, sorokba rakva (nem tábla-optimalizálás, csak áttekintés) */
+  function cutSheet(cut) {
+    var pcs = [];
+    cut.forEach(function (c) { for (var i = 0; i < c.db; i++) pcs.push({ a: Math.max(c.a, c.b), b: Math.min(c.a, c.b), n: T(c.name) }); });
+    if (!pcs.length) return '';
+    pcs.sort(function (x, y) { return y.a * y.b - x.a * x.b; });
+    var maxA = pcs.reduce(function (m, x) { return Math.max(m, x.a); }, 0), gap = maxA * 0.06, Wmm = maxA * 3 + gap * 2, x = 0, y = 0, rowH = 0, area = 0, rects = [];
+    pcs.forEach(function (q) {
+      if (x > 0 && x + q.a > Wmm) { x = 0; y += rowH + gap; rowH = 0; }
+      rects.push({ x: x, y: y, w: q.a, h: q.b, q: q }); x += q.a + gap; rowH = Math.max(rowH, q.b); area += q.a * q.b;
+    });
+    var k = 340 / Wmm, H = (y + rowH) * k + 4;
+    var svg = '<svg class="cutsvg" viewBox="0 0 344 ' + Math.ceil(H) + '">' + rects.map(function (r) {
+      var w = r.w * k, h = r.h * k, cx = r.x * k + 2 + w / 2, cy = r.y * k + 2 + h / 2;
+      return '<g><rect x="' + (r.x * k + 2) + '" y="' + (r.y * k + 2) + '" width="' + w + '" height="' + h + '" rx="2"/>' +
+        (w > 46 && h > 20 ? '<text x="' + cx + '" y="' + (cy + (h > 34 ? -2 : 4)) + '" text-anchor="middle">' + fmt(r.q.a, 0) + '×' + fmt(r.q.b, 0) + '</text>' + (h > 34 ? '<text class="s" x="' + cx + '" y="' + (cy + 11) + '" text-anchor="middle">' + esc(r.q.n) + '</text>' : '') : '') + '</g>';
+    }).join('') + '</svg>';
+    return '<h4 class="mt">' + T('cut_h') + '</h4>' + svg + '<div class="res mt">' + KV(T('cut_area'), fmt(area / 1e6, 2), 'm²') + KV(T('cut_buy'), fmt(area / 1e6 * 1.15, 2), 'm²') + '</div><div class="hint">' + T('cut_hint') + '</div>';
+  }
+
   /* ===== HANGSZÓRÓK ===== */
   function sizeLbl(z) { return z.cm.replace(',', dec()) + ' cm · ' + z.inch.replace(',', dec()); }
   CALCS.spk = {
-    ic: 'spk', isNew: true, example: { size: '165', depth: 62, hole: 142, sens: 90, rms: 60, pw: 18 },
+    ic: 'spk', example: { size: '165', depth: 62, hole: 142, sens: 90, rms: 60, pw: 18 },
     form: function (s) {
       var ac = activeCar();
       return '<p class="intro">' + T('spk_intro') + '</p>' +
@@ -503,7 +648,7 @@
 
   /* ===== AJTÓHANGOLÁS ===== */
   CALCS.door = {
-    ic: 'door', isNew: true,
+    ic: 'door',
     form: function () {
       return '<p class="intro">' + T('door_intro') + '</p>' +
         '<div class="card"><h3>' + T('data_h') + '</h3><div class="fields">' +
@@ -528,6 +673,53 @@
       $('#out').innerHTML = h;
     }
   };
+
+  /* ===== HANGTESZT (tesztjelek a beszerelés utáni ellenőrzéshez) ===== */
+  var TONE_ST = null;
+  var FIXF = [30, 40, 50, 63, 80, 100, 1000];
+  CALCS.tone = {
+    ic: 'wave', hidden: true,
+    form: function (s) {
+      var TT = window.TTone;
+      if (!TT || !TT.supported) return info(T('tn_nosupport'));
+      var b = function (id, label, sub) { return '<button class="tbtn' + (TONE_ST && TONE_ST.id === id ? ' on' : '') + '" data-tn="' + id + '"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; };
+      var h = '<p class="intro">' + T('tn_intro') + '</p>';
+      h += '<div class="card tnpanel">' + MSG('warn', T('tn_safe')) +
+        '<div class="fld mt"><label>' + T('tn_vol') + ' · <b id="tnvolv">' + Math.round(num(s.vol) * 100) + '%</b></label><input type="range" class="range" min="0.02" max="1" step="0.01" data-tnvol value="' + esc(s.vol) + '"></div>' +
+        '<div class="lcd tnlcd"><div class="l1"><span>' + T('tn_now') + '</span><span>TEST</span></div><div class="l2" id="tnf">' + toneLbl(TONE_ST) + '</div></div>' +
+        '<button class="btn ac tnstop mt" data-tn="stop"><span class="bi">' + ic('stop') + '</span>' + T('tn_stop') + '</button></div>';
+      h += '<div class="card"><h3>' + T('tn_ch_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('tn_ch_txt') + '</p><div class="tgrid">' + b('l', T('tn_left')) + b('lr', T('tn_both')) + b('r', T('tn_right')) + '</div></div>';
+      h += '<div class="card"><h3>' + T('tn_pol_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('tn_pol_txt') + '</p><div class="tgrid two">' + b('pol_a', 'A', T('tn_pol_a')) + b('pol_b', 'B', T('tn_pol_b')) + '</div><div class="hint">' + T('tn_pol_hint') + '</div></div>';
+      h += '<div class="card"><h3>' + T('tn_sw_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('tn_sw_txt') + '</p><div class="tgrid one">' + b('sweep', T('tn_sw_start'), '20 → 150 Hz · 45 s') + '</div><div id="tnfound"></div></div>';
+      h += '<div class="card"><h3>' + T('tn_fx_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('tn_fx_txt') + '</p><div class="tgrid">' + FIXF.map(function (f) { return b('f' + f, f >= 1000 ? '1 kHz' : f + ' Hz'); }).join('') + '</div>' +
+        MSG('warn', T('tn_fx_warn')) + '<div class="row mt"><button class="btn sm" data-open="gain">' + T('gain_name') + ' →</button></div></div>';
+      return h;
+    },
+    out: function () {}
+  };
+  function toneLbl(st) { return !st ? '—' : st.f ? fmt(st.f, 0) + ' Hz' : T('tn_lbl_' + st.id); }
+  function toneFound(f) {
+    var r = Math.round(f), el = $('#tnfound'); if (!el) return;
+    el.innerHTML = MSG('ok', T('tn_found', { f: r })) + '<div class="row mt"><button class="btn sm" data-tnhold="' + (r - 3) + '">' + (r - 3) + ' Hz</button><button class="btn sm ac" data-tnhold="' + r + '">' + T('tn_hold', { f: r }) + '</button><button class="btn sm" data-tnhold="' + (r + 3) + '">' + (r + 3) + ' Hz</button></div>';
+  }
+  function toneClick(b) {
+    var TT = window.TTone, id = b.dataset.tn;
+    if (!TT) return;
+    if (b.dataset.tnhold) { TT.setVol(num(cur().vol)); TT.sine(+b.dataset.tnhold, 0, 'hold'); return; }
+    var running = TONE_ST && TONE_ST.id;
+    if (id === 'stop' || running === id) { var f = running === 'sweep' ? TT.freq() : null; TT.stop(); if (f) toneFound(f); return; }
+    TT.setVol(num(cur().vol));
+    if (id === 'l' || id === 'r' || id === 'lr') TT.noise(id === 'l' ? -1 : id === 'r' ? 1 : 0, false, id);
+    else if (id === 'pol_a' || id === 'pol_b') TT.polarity(id === 'pol_b');
+    else if (id === 'sweep') { var fo = $('#tnfound'); if (fo) fo.innerHTML = ''; TT.sweep(20, 150, 45, function (fq) { var el = $('#tnf'); if (el) el.textContent = fmt(fq, 0) + ' Hz'; }); }
+    else if (id.charAt(0) === 'f') TT.sine(+id.slice(1), 0, id);
+  }
+  if (window.TTone) window.TTone.on(function (st) {
+    TONE_ST = st; if (curId !== 'tone') return;
+    $$('[data-tn]').forEach(function (b) { b.classList.toggle('on', !!st && b.dataset.tn === st.id); });
+    var f = $('#tnf'); if (f) f.textContent = toneLbl(st);
+  });
+  function toneOff() { if (window.TTone && TONE_ST) window.TTone.stop(); }
 
   /* ===== IMPEDANCIA ===== */
   function impDesc(o, n) {
@@ -756,6 +948,22 @@
     box.innerHTML = list.map(function (x) { return '<button type="button" data-pick="' + kind + '" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('');
     box.hidden = false;
   }
+  // gyári méretek kitöltése a közösségi adatbázisból (a legtöbbször megerősített, illő bejegyzés), amíg a felhasználó maga nem írta át
+  var SIZE_F = ['front', 'rear', 'fAlt', 'rAlt', 'fRing', 'rRing', 'fDepth', 'rDepth'];
+  function autofill() {
+    var e = G.edit; if (!e || e._manual) return false;
+    var mk = String(e.make || '').trim().toLowerCase(), md = String(e.model || '').trim().toLowerCase(), y = parseInt(e.yFrom, 10);
+    if (!mk || !md) return false;
+    var hit = ((S.comm && S.comm.cars) || []).filter(function (c) {
+      return String(c.make).toLowerCase() === mk && String(c.model).toLowerCase() === md && (!(y > 0) || (+c.yFrom <= y && y <= +(c.yTo || c.yFrom)));
+    }).sort(function (a, b) { return (b.confirms + b.exps) - (a.confirms + a.exps); })[0];
+    if (!hit) { e._filled = null; return true; }
+    SIZE_F.forEach(function (k) { e[k] = hit[k] === undefined || hit[k] === null ? '' : String(hit[k]); });
+    if (!e.front) e.front = '-'; if (!e.rear) e.rear = '-';
+    if (!y && hit.yFrom) { e.yFrom = String(hit.yFrom); e.yTo = String(hit.yTo || hit.yFrom); }
+    e._filled = { n: hit.confirms };
+    return true;
+  }
   function comboHide() { $$('.sugg').forEach(function (b) { b.hidden = true; }); }
   function GC(k, label) {
     var v = G.edit[k] === undefined ? '' : G.edit[k];
@@ -849,7 +1057,7 @@
         GF('huW', T('f_huw'), 'W', { ph: '18', wide: true }) +
         '<div class="fld wide"><label>' + T('f_note') + '</label><div class="inp"><textarea data-g="note" rows="3" maxlength="500" placeholder="' + T('ph_note') + '">' + esc(G.edit.note || '') + '</textarea></div></div>' +
         '</div><div class="row mt"><button class="btn ac" data-gact="save">' + T('save') + '</button><button class="btn" data-gact="cancel">' + T('cancel') + '</button></div>' +
-        (G.edit.err ? MSG('err', T(G.edit.err)) : '') + '<div class="hint">' + T('car_hint') + '</div></div>';
+        (G.edit.err ? MSG('err', T(G.edit.err)) : '') + (G.edit._filled ? MSG('info', T('af_filled', { n: G.edit._filled.n })) : (G.edit.model && !G.edit._manual && S.comm && CFG.api ? MSG('info', T('af_none')) : '')) + '<div class="hint">' + T('car_hint') + '</div></div>';
     }
     h += '</div>';
     // közösség
@@ -892,13 +1100,16 @@
       if (S.comm && all.length) h += '<div class="hint">' + T(filtered ? 'n_found' : 'n_popular', { n: total, k: list.length }) + '</div>';
       if (S.comm && !list.length) h += MSG('info', T(filtered ? 'no_match' : 'comm_empty'));
       list.forEach(function (c) {
-        var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4);
-        h += '<div class="car"><div class="car-t"><b>' + esc(carName(c)) + '</b><span class="tag">✓ ' + c.confirms + '</span></div>' +
-          '<div class="car-s">' + T('sh_front') + ': ' + posTxt(c, true) + '<br>' + T('sh_rear') + ': ' + posTxt(c, false) + '</div>' +
+        var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4), open = G.copen === c.id;
+        h += '<div class="car comm' + (open ? ' open' : '') + '"><button class="chead" data-copen="' + c.id + '" aria-expanded="' + open + '"><span class="ctt"><b>' + esc(carName(c)) + '</b>' +
+          '<small>' + T('sh_front') + ' ' + sizeTxt(c.front) + (c.fAlt ? ' (' + sizeTxt(c.fAlt) + ')' : '') + ' · ' + T('sh_rear') + ' ' + sizeTxt(c.rear) + (c.exps ? ' · <span class="stars">★</span> ' + fmt(c.stars, 1) : '') + '</small></span>' +
+          '<span class="tag">✓ ' + c.confirms + '</span><span class="gchev"></span></button>';
+        if (open) h += '<div class="car-s">' + T('sh_front') + ': ' + posTxt(c, true) + '<br>' + T('sh_rear') + ': ' + posTxt(c, false) + '</div>' +
           (c.exps ? '<div class="car-s">' + stars(c.stars) + ' <span>' + T('n_exps', { n: c.exps }) + '</span></div>' : '') +
           (tags.length ? '<div class="chips mt">' + tags.map(function (t) { return '<span class="chip sm">' + tagLbl(t) + ' · ' + c.tags[t] + '</span>'; }).join('') + '</div>' : '') +
           '<div class="row mt"><button class="btn sm" data-gact="take" data-id="' + c.id + '">' + T('take') + '</button><button class="btn sm" data-gact="confirm" data-id="' + c.id + '">' + T('confirm') + '</button><button class="btn sm" data-gact="exp" data-id="' + c.id + '">' + T('experience') + '</button><button class="btn sm" data-gact="report" data-id="' + c.id + '">' + T('report') + '</button></div>' +
-          (G.exp && !G.exp.own && G.exp.id === c.id ? expForm() : '') + '</div>';
+          (G.exp && !G.exp.own && G.exp.id === c.id ? expForm() : '');
+        h += '</div>';
       });
       h += '<div class="hint">' + T('comm_rules') + '</div>';
     }
@@ -933,7 +1144,7 @@
   function garageClick(t) {
     var a = t.dataset.gact, id = t.dataset.id, car = (S.cars || []).filter(function (c) { return c.id === id; })[0], comm = ((S.comm && S.comm.cars) || []).filter(function (c) { return c.id === id; })[0];
     G.msg = null;
-    if (a === 'new') G.edit = { front: '165', rear: '-' };
+    if (a === 'new') { G.edit = { front: '-', rear: '-' }; loadComm(false); }
     else if (a === 'edit') G.edit = Object.assign({}, car);
     else if (a === 'cancel') G.edit = null;
     else if (a === 'save') { if (saveCar()) G.edit = null; }
@@ -1021,7 +1232,7 @@
   function printProj() {
     var p = curProj(), sm = projSummary(p), car = projCar(p), el = $('#printArea');
     if (!el) { el = document.createElement('div'); el.id = 'printArea'; document.body.appendChild(el); }
-    el.innerHTML = '<h1>Tunify – ' + esc(p.name || T('pj_untitled')) + '</h1>' + (car ? '<p>' + esc(carName(car)) + '</p>' : '') + '<p>' + new Date().toLocaleDateString(T('_loc')) + '</p>' + sm.html.split('<div class="row mt">')[0] + '<p class="pfoot">Powered by Claude</p>';
+    el.innerHTML = '<h1>Tunify – ' + esc(p.name || T('pj_untitled')) + '</h1>' + (car ? '<p>' + esc(carName(car)) + '</p>' : '') + '<p>' + new Date().toLocaleDateString(T('_loc')) + '</p>' + sm.html.split('<div class="row mt">')[0] + (function () { var w = wiringSVG(p); return w ? '<h4>' + T('wr_h') + '</h4><div class="wbox">' + w.svg + '</div>' : ''; })() + '<p class="pfoot">Powered by Claude</p>';
     try { window.print(); } catch (e) { /* a böngésző nem enged nyomtatást */ }
   }
   /* ---------- nézetek ---------- */
@@ -1033,12 +1244,17 @@
     curId = null; setHeader('Tunify', T('app_sub'), false);
     var bars = [38, 62, 80, 92, 85, 70, 76, 60, 52, 58, 66, 48, 40, 46, 36, 30, 26, 22];
     mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span>' + APP_VERSION + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + (activeCar() ? T('lcd_car', { n: esc(carName(activeCar())) }) : T('hello')) + '</div><div class="spec" aria-hidden="true">' +
-      bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() +
-      '<button class="tool gbanner" data-open="proj"><span class="ti">' + ic('project') + '</span><span class="tt"><b>' + T('pj_name_h') + '</b><span>' + T('pj_desc') + '</span></span><span class="tag">' + ((S.projects || []).length) + '</span></button>' + '<div class="grid">' +
+      bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + '<h2 class="sect">' + T('home_plan') + '</h2><div class="banners">' +
+      '<button class="tool gbanner" data-open="proj"><span class="ti">' + ic('project') + '</span><span class="tt"><b>' + T('pj_name_h') + '</b><span>' + T('pj_desc') + '</span></span><span class="tag">' + ((S.projects || []).length) + '</span></button>' +
+      (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() +
+      '<button class="tool gbanner" data-open="tone"><i class="badge">' + T('new') + '</i><span class="ti">' + ic('wave') + '</span><span class="tt"><b>' + T('tone_name') + '</b><span>' + T('tone_desc') + '</span></span></button></div>' +
+      '<h2 class="sect">' + T('home_calc') + '</h2><div class="grid">' +
       Object.keys(CALCS).filter(function (k) { return !CALCS[k].hidden; }).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
-      '</div><div class="soon">' + T('soon') + '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
+      '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
   }
   function viewCalc(id) {
+    if (id !== 'tone') toneOff();
+    if (id !== 'proj') WZ = null;
     curId = id; var c = CALCS[id]; document.body.classList.remove('home');
     setHeader(T(id + '_name'), 'Tunify', true);
     mount(c.form(cur()));
@@ -1060,7 +1276,7 @@
       '<div class="ver">Tunify ' + APP_VERSION + '<br>Powered by Claude</div>');
   }
   function go(t) {
-    tab = t;
+    tab = t; toneOff(); WZ = null;
     $$('#bnav button').forEach(function (b, i) { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) $('.bn-ind').style.left = (i * 25) + '%'; });
     document.body.classList.toggle('home', t === 'tools');
     if (t === 'tools') viewTools(); else if (t === 'garage') viewGarage(); else if (t === 'help') viewHelp(); else viewSettings();
@@ -1103,10 +1319,13 @@
       if (pk.dataset.cbtn) { var bx = $('#sugg-' + pk.dataset.cbtn), wasOpen = bx && !bx.hidden; comboHide(); if (!wasOpen) comboShow(pk.dataset.cbtn, true); return; }
       var kd = pk.dataset.pick, iv = $('[data-combo="' + kd + '"]');
       G.edit[kd] = pk.dataset.v; if (iv) iv.value = pk.dataset.v; comboHide();
+      if (kd === 'model') { if (autofill()) viewGarage(true); return; }
       if (kd === 'make') { var mi = $('[data-combo="model"]'); if (mi && mi.value && modelList(pk.dataset.v).indexOf(mi.value) < 0) { mi.value = ''; G.edit.model = ''; } setTimeout(function () { comboShow('model', true); }, 0); }
       return;
     }
     if (!e.target.closest('.combo-f')) comboHide();
+    var co = e.target.closest('[data-copen]');
+    if (co && tab === 'garage' && !curId) { G.copen = G.copen === co.dataset.copen ? null : co.dataset.copen; viewGarage(true); return; }
     var gt = e.target.closest('[data-gact],[data-gseg] [data-v],[data-star],[data-tag]');
     if (gt && tab === 'garage' && !curId) {
       if (gt.dataset.gact) garageClick(gt);
@@ -1124,6 +1343,12 @@
     }
     var go_ = e.target.closest('[data-gopen]');
     if (go_ && curId === 'guide') { var gs = cur(), gi = +go_.dataset.gopen; gs.open = gs.open === gi ? -1 : gi; save(); var yy0 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy0); var el0 = $('.gstep.open'); if (el0 && el0.getBoundingClientRect().top < 60) el0.scrollIntoView({ block: 'start' }); return; }
+    var tn = e.target.closest('[data-tn],[data-tnhold]');
+    if (tn && curId === 'tone') { toneClick(tn); return; }
+    var wz = e.target.closest('[data-wz]');
+    if (wz && curId === 'proj' && WZ) { WZ.a[window.TTPL.QUESTIONS[WZ.step].k] = wz.dataset.wz; WZ.step++; viewCalc('proj'); return; }
+    var wg = e.target.closest('[data-w]');
+    if (wg && WIRE) { $$('.wiring .w.sel').forEach(function (x) { x.classList.remove('sel'); }); wg.classList.add('sel'); var wt = $('#wtip'); if (wt) wt.innerHTML = wireTip(+wg.dataset.w); return; }
     var lb = e.target.closest('#langBtn,[data-lang]');
     if (lb) { if (lb.id === 'langBtn') { var m = $('#langMenu'); m.hidden = !m.hidden; lb.setAttribute('aria-expanded', String(!m.hidden)); } else setLang(lb.dataset.lang); return; }
     if (!$('#langMenu').hidden) closeLang();
@@ -1142,7 +1367,28 @@
       save(); viewCalc(curId); return;
     }
     if (t.dataset.act === 'bksave') { doBackup(); return; }
-    if (t.dataset.act === 'pnew') { projNew(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'pnew') { WZ = window.TTPL ? { step: 0, a: {}, mode: null } : null; if (!WZ) projNew(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'wzback') { if (WZ.mode === 'tpl') WZ.mode = null; else if (WZ.step > 0) WZ.step--; viewCalc('proj'); return; }
+    if (t.dataset.act === 'wztpl') { WZ.mode = 'tpl'; viewCalc('proj'); return; }
+    if (t.dataset.act === 'wzstart') { WZ = { step: 0, a: {}, mode: null }; viewCalc('proj'); return; }
+    if (t.dataset.act === 'wzcancel') { WZ = null; viewCalc('proj'); return; }
+    if (t.dataset.act === 'wzempty') { WZ = null; projNew(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'wzmake') { var TP = window.TTPL, ov = t.dataset.rec ? TP.recommend(WZ.a).ov : TP.byId(t.dataset.tpl).ov; WZ = null; projNew(null, ov, t.dataset.tpl); S.c.proj.open = -1; save(); viewCalc('proj'); return; }
+    if (t.dataset.act === 'tplok') { delete curProj().tpl; save(); var yt = window.scrollY; viewCalc('proj'); window.scrollTo(0, yt); return; }
+    if (t.dataset.act === 'shimport') { importShared(); return; }
+    if (t.dataset.act === 'pshare') {
+      var url = shareURL(curProj()), pm = $('#pmsg'), show = function (ok) { pm.innerHTML = MSG(ok ? 'ok' : 'info', T(ok ? 'sh_copied' : 'sh_manual')) + '<input class="shurl" readonly value="' + esc(url) + '">'; };
+      if (navigator.share) { navigator.share({ title: 'Tunify – ' + (curProj().name || T('pj_untitled')), url: url }).then(function () { show(true); }, function () { show(false); }); return; }
+      try { navigator.clipboard.writeText(url).then(function () { show(true); }, function () { show(false); }); } catch (e3) { show(false); }
+      return;
+    }
+    if (t.dataset.act === 'box2proj') {
+      var bs = cur(), tp = (S.projects || []).filter(function (x) { return x.id === t.dataset.id; })[0], rb = CALCS.box.calc(bs);
+      if (!tp || !(rb.vb > 0)) return;
+      tp.sub.on = '1'; tp.sub.box = bs.type; tp.sub.vb = String(Math.round(rb.vb * 10) / 10); tp.sub.fb = bs.type === 'vented' ? String(bs.fbV) : ''; tp.sub.n = String(bs.n || '1');
+      save(); $('#b2p').innerHTML = MSG('ok', T('bx_done', { n: esc(tp.name || T('pj_untitled')) })) + '<div class="row mt"><button class="btn sm ac" data-act="b2popen" data-id="' + tp.id + '">' + T('pj_open') + ' →</button></div>'; return;
+    }
+    if (t.dataset.act === 'b2popen') { S.c.proj.cur = t.dataset.id; S.c.proj.open = 3; save(); openCalc('proj'); return; }
     if (t.dataset.act === 'popen') { S.c.proj.cur = t.dataset.id; S.c.proj.open = -1; save(); viewCalc('proj'); return; }
     if (t.dataset.act === 'pdup') { projNew((S.projects || []).filter(function (x) { return x.id === t.dataset.id; })[0]); viewCalc('proj'); return; }
     if (t.dataset.act === 'pdel') {
@@ -1175,7 +1421,7 @@
     }
     if (t.dataset.act === 'reset') {
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
-      Object.keys(DEF).forEach(function (k) { S.c[k] = clone(DEF[k]); }); save(); viewSettings(); return;
+      Object.keys(DEF).forEach(function (k) { if (k !== 'guide' && k !== 'proj') S.c[k] = clone(DEF[k]); }); save(); viewSettings(); return;
     }
     var seg = t.parentNode.dataset.seg;
     if (seg && curId) {
@@ -1183,12 +1429,15 @@
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
-  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.psel && curProj()) { pset(curProj(), t.dataset.psel, t.value); save(); var yy3 = window.scrollY; viewCalc('proj'); window.scrollTo(0, yy3); return; } if (t.id === 'bkfile' && t.files && t.files[0]) { doRestore(t.files[0]); t.value = ''; return; } if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) G.edit[t.dataset.g] = t.value; });
+  document.addEventListener('change', function (e) { var t = e.target; if (t.dataset.psel && curProj()) { pset(curProj(), t.dataset.psel, t.value); save(); var yy3 = window.scrollY; viewCalc('proj'); window.scrollTo(0, yy3); return; } if (t.id === 'bkfile' && t.files && t.files[0]) { doRestore(t.files[0]); t.value = ''; return; } if (t.dataset.gf) { G[t.dataset.gf] = t.value; if (t.dataset.gf === 'fMake') { G.fModel = ''; G.fYear = ''; } if (t.dataset.gf === 'fModel') G.fYear = ''; viewGarage(true); return; } if (t.dataset.gk && curId === 'guide') { var gd = cur().done; if (t.checked) gd[t.dataset.gk] = 1; else delete gd[t.dataset.gk]; save(); var yy1 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy1); return; } if (t.tagName === 'SELECT' && t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (SIZE_F.indexOf(t.dataset.g) > -1) G.edit._manual = true; else if (t.dataset.g === 'yFrom' && autofill()) viewGarage(true); } });
   document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.combo && G.edit) comboShow(e.target.dataset.combo, !e.target.value); });
   document.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.dataset.tnvol !== undefined && curId === 'tone') { cur().vol = t.value; save(); if (window.TTone) window.TTone.setVol(num(t.value)); var vv = $('#tnvolv'); if (vv) vv.textContent = Math.round(num(t.value) * 100) + '%'; return; }
     if (t.dataset.p && curId === 'proj' && curProj()) { pset(curProj(), t.dataset.p, t.value); save(); projRefresh(); return; }
-    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (t.dataset.combo) comboShow(t.dataset.combo); return; }
+    if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (SIZE_F.indexOf(t.dataset.g) > -1) G.edit._manual = true; if (t.dataset.combo) comboShow(t.dataset.combo);
+      if (t.dataset.combo === 'model' && modelList(G.edit.make).some(function (m) { return m.toLowerCase() === t.value.trim().toLowerCase(); })) { clearTimeout(G.aft); G.aft = setTimeout(function () { if (autofill()) { viewGarage(true); } }, 600); }
+      return; }
     if (t.dataset.gq) { G.q = t.value; clearTimeout(G.qt); G.qt = setTimeout(function () { viewGarage(true); var q = $('[data-gq]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); return; }
     if (!curId) return;
     if (t.dataset.k) { cur()[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; }
@@ -1219,7 +1468,20 @@
   load(); applyTheme(); applyLang();
   $('#back').innerHTML = ic('back');
   $$('#bnav .ni').forEach(function (n) { n.innerHTML = ic(n.dataset.ic); });
+  // megosztott terv a címben (#p=…): betöltés után a címből eltávolítjuk, hogy újratöltésre ne nyíljon meg újra
+  function readHash() {
+    var hm = /^#p=([^&]*)$/.exec(location.hash);
+    if (!hm) return false;
+    try { SHARED = /^[A-Za-z0-9_-]+$/.test(hm[1]) ? cleanShared(JSON.parse(b64d(hm[1]))) : null; } catch (e) { SHARED = null; }
+    SHARED_BAD = !SHARED;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* régi böngésző */ }
+    return true;
+  }
+  var fromLink = readHash();
   go('tools');
+  if (fromLink) openCalc('shared');
+  window.addEventListener('hashchange', function () { if (readHash()) { go('tools'); openCalc('shared'); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) toneOff(); });
   setInterval(showDate, 60000);
   setTimeout(function () { $('#splash').classList.add('out'); setTimeout(function () { $('#splash').remove(); }, 400); }, 700);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});

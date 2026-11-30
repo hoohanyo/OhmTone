@@ -51,13 +51,13 @@ hu: [
     tips: [['tip', 'A mélyláda fázisát a vezetőülésben ülve állítsd: amelyik állásban telt és „elöl szól” a mély, az a jó.'],
       ['tip', 'Subsonic szűrő reflexládánál: kb. 5–8 Hz-cel a hangolás (Fb) alá. Megvédi a hangszórót a túlkitéréstől.'],
       ['trick', 'Az EQ-n inkább vágd azt, ami sok, mint hogy emeld, ami kevés. Az emelés gyorsan torzításhoz vezet.']],
-    links: ['gain', 'spk', 'xo', 'dsp'] },
+    links: ['tone', 'gain', 'spk', 'xo', 'dsp'] },
   { t: 'Ellenőrzés és utómunka', d: 'Az első hetekben derül ki, mi lazul meg, mi melegszik, és mi zörög.',
     c: ['Zörgésteszt szinuszjellel (30–100 Hz)', 'Feszültség mérve járó motornál, nagy hangerőn', 'Erősítő hőfoka ellenőrizve egy óra zenehallgatás után', 'Csavarok és rögzítések utánhúzva 1–2 hét múlva', 'Megosztottam az autómat és a tapasztalatomat a közösséggel'],
     tips: [['tip', 'Ha nagy hangerőn a feszültség 12 V alá esik, a tápkábel, a testpont vagy a generátor lesz a szűk keresztmetszet (lásd: Big 3).'],
       ['idea', 'Írd fel, mit hogyan állítottál be (gain, vágások, időzítés). Ha valami elállítódik, percek alatt visszaállíthatod.'],
       ['tip', 'A tapasztalatod másnak is segít: az Autóim fülön néhány koppintással megoszthatod.']],
-    links: ['garage'] }
+    links: ['tone', 'garage'] }
 ],
 de: [
   { t: 'Planung: Was willst du?', d: 'Bevor du etwas kaufst, lege Ziel und Budget fest. Davon hängt jeder weitere Schritt ab.',
@@ -109,13 +109,13 @@ de: [
     tips: [['tip', 'Die Phase des Subwoofers auf dem Fahrersitz einstellen: In der Stellung, in der der Bass voll und „von vorn“ kommt, ist sie richtig.'],
       ['tip', 'Subsonic beim Bassreflex: etwa 5–8 Hz unter der Abstimmung (Fb). Schützt den Treiber vor Überhub.'],
       ['trick', 'Am EQ lieber senken, was zu viel ist, als anheben, was fehlt. Anheben führt schnell zu Verzerrung.']],
-    links: ['gain', 'spk', 'xo', 'dsp'] },
+    links: ['tone', 'gain', 'spk', 'xo', 'dsp'] },
   { t: 'Kontrolle und Nacharbeit', d: 'In den ersten Wochen zeigt sich, was sich lockert, was warm wird und was klappert.',
     c: ['Klappertest mit Sinuston (30–100 Hz)', 'Spannung bei laufendem Motor und hoher Lautstärke gemessen', 'Verstärkertemperatur nach einer Stunde Musik geprüft', 'Schrauben und Befestigungen nach 1–2 Wochen nachgezogen', 'Auto und Erfahrung mit der Community geteilt'],
     tips: [['tip', 'Fällt die Spannung bei hoher Lautstärke unter 12 V, ist Stromkabel, Masse oder Lichtmaschine der Engpass (siehe Big 3).'],
       ['idea', 'Notiere deine Einstellungen (Gain, Trennfrequenzen, Laufzeiten). Verstellt sich etwas, ist alles in Minuten wiederhergestellt.'],
       ['tip', 'Deine Erfahrung hilft anderen: Unter „Meine Autos“ teilst du sie mit wenigen Klicks.']],
-    links: ['garage'] }
+    links: ['tone', 'garage'] }
 ],
 en: [
   { t: 'Planning: what do you want?', d: 'Before you buy anything, decide on the goal and the budget. Every later step depends on it.',
@@ -167,12 +167,12 @@ en: [
     tips: [['tip', 'Set the sub phase from the driver\'s seat: the setting where bass sounds full and "up front" is the right one.'],
       ['tip', 'Subsonic on a ported box: about 5–8 Hz below the tuning (Fb). It protects the driver from over-excursion.'],
       ['trick', 'On the EQ, cut what is too much rather than boosting what is missing. Boosting quickly leads to distortion.']],
-    links: ['gain', 'spk', 'xo', 'dsp'] },
+    links: ['tone', 'gain', 'spk', 'xo', 'dsp'] },
   { t: 'Checks and follow-up', d: 'The first few weeks show what works loose, what gets hot and what rattles.',
     c: ['Rattle test with sine tones (30–100 Hz)', 'Voltage measured with engine running at high volume', 'Amp temperature checked after an hour of music', 'Screws and mounts re-tightened after 1–2 weeks', 'Shared my car and experience with the community'],
     tips: [['tip', 'If voltage drops below 12 V at high volume, the power wire, ground or alternator is the bottleneck (see Big 3).'],
       ['idea', 'Write down your settings (gain, crossovers, delays). If something gets changed, you can restore it in minutes.'],
       ['tip', 'Your experience helps others: share it in a few taps under My cars.']],
-    links: ['garage'] }
+    links: ['tone', 'garage'] }
 ]
 };

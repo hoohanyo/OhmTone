@@ -217,7 +217,9 @@
       var pw = sp.src === 'amp' ? Math.max(ampAt(p.amp1, sp.ohm), 0) : p.hu.w;
       if (sp.src === 'amp') { need += 2; outW += pw * 2; }
       var r = spkPower({ size: sp.size, sens: sp.sens, rms: sp.rms, pw: pw, sub: sub, src: sp.src });
-      if (sp.src === 'amp' && !(pw > 0)) add('err', 'pc_amp_missing', { pos: pos });
+      if (sp.src === 'amp' && !(p.amp1.r4 > 0 || p.amp1.r2 > 0)) add('todo', 'pc_amp_missing', { pos: pos });
+      else if (sp.src === 'amp' && !(pw > 0)) add('err', 'pc_amp_unstable', { pos: pos, o: sp.ohm });
+      else if (!(sp.rms > 0) || !(sp.sens > 0)) add('todo', 'pc_spk_missing', { pos: pos });
       else if (r.quiet) add('warn', 'pc_quiet', { pos: pos });
       else if (r.ratio > 1.5) add('warn', 'pc_over', { pos: pos, w: Math.round(pw), r: sp.rms });
       else if (r.ratio && sp.src === 'amp' && r.ratio < 0.5) add('warn', 'pc_under', { pos: pos, w: Math.round(pw), r: sp.rms });
@@ -235,22 +237,25 @@
       (imp.list || []).forEach(function (o) { var w = ampAt(p.amp2, o.z); if (w > 0 && (!best || w > best.w)) best = { z: o.z, w: w, o: o }; });
       parts.push({ k: 'pt_sub', a: { n: p.sub.brand || '', c: p.sub.n } });
       parts.push({ k: p.sub.box === 'vented' ? 'pt_box_v' : 'pt_box_s', a: { vb: p.sub.vb || '', fb: p.sub.fb || '' } });
-      if (!best) add('err', 'pc_sub_noamp', {});
+      if (!(p.amp2.r1 > 0 || p.amp2.r2 > 0 || p.amp2.r4 > 0)) add('todo', 'pc_sub_amp_missing', {});
+      else if (!best) add('err', 'pc_sub_noamp', {});
       else {
         subW = best.w; ampsW += subW / p.amp2.eff;
         parts.push({ k: 'pt_amp2', a: { n: p.amp2.name || '' } });
         add('info', 'pc_sub_wiring', { z: best.z, g: best.o.groups, k: best.o.inGroup, coil: best.o.coil || '', n: p.sub.n });
         var m = ampMatch({ ampRms: best.w, spkRms: p.sub.rms, n: p.sub.n });
+        if (m.err) add('todo', 'pc_sub_rms_missing', {});
         if (!m.err) add(m.lvl === 'warn' ? 'warn' : 'ok', 'pc_sub_' + (m.ratio < 0.75 ? 'low' : m.ratio > 1.5 ? 'high' : 'ok'), { w: Math.round(best.w), r: Math.round(m.tot), pct: Math.round(m.ratio * 100) });
         set.push({ k: 'st_lpf', v: 80, u: 'Hz' });
         if (p.sub.box === 'vented' && p.sub.fb > 0) set.push({ k: 'st_subsonic', v: Math.round(p.sub.fb - 6), u: 'Hz' });
         set.push({ k: 'st_gain_sub', v: Math.sqrt(best.w * best.z), u: 'V AC' });
       }
-      if (!(p.sub.vb > 0)) add('info', 'pc_box_tip', {});
+      if (!(p.sub.vb > 0)) add('todo', 'pc_box_tip', {});
     }
     // bemenetek
     var inputs = (need ? need / 2 : 0) + (sub && subW ? 1 : 0);
-    if (inputs > p.hu.rca) add(p.hu.rca ? 'warn' : 'info', 'pc_rca', { need: inputs, have: p.hu.rca });
+    if (inputs && !p.hu.rca) { add('info', 'pc_loc', { need: inputs }); parts.push({ k: 'pt_loc', a: {} }); }
+    else if (inputs > p.hu.rca) add('warn', 'pc_rca', { need: inputs, have: p.hu.rca });
     if (inputs) parts.push({ k: 'pt_rca', a: { n: inputs } });
     // áram, kábel, biztosíték
     var I = 0, wire = null;
@@ -266,7 +271,7 @@
     var dk = doorKit({ doors: p.damp.doors, size: p.damp.size || 'mid', level: p.damp.level, spk: p.fr.size });
     if (p.damp.level !== 'none' && !dk.err) parts.push({ k: 'pt_damp', a: { b: Math.round(dk.butyl * 100) / 100, s: dk.sheets, st: Math.round(dk.strip * 10) / 10, r: dk.rings } });
     else if (p.damp.level === 'none') add('info', 'pc_nodamp', {});
-    var lv = { err: 0, warn: 1, info: 2, ok: 3 };
+    var lv = { err: 0, warn: 1, todo: 2, info: 3, ok: 4 };
     ck.sort(function (a, b) { return lv[a.lvl] - lv[b.lvl]; });
     return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk };
   }
