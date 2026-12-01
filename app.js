@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.5.0';
+  var APP_VERSION = '1.5.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -58,7 +58,7 @@
     guide: { done: {}, open: 0 },
     proj: { cur: null, open: 0 },
     tone: { vol: '0.25' },
-    eq: { tab: 'taste', bands: '10', bass: '0', warm: '0', vocal: '0', soft: '0', air: '0', fx: '', cal: '105', meas: null, mdate: '' },
+    eq: { tab: 'taste', bands: '10', bass: '0', warm: '0', vocal: '0', soft: '0', air: '0', fx: '', ownf: '', per: '9', step: '1', cal: '105', meas: null, mdate: '' },
     diag: { topic: 'coil', n: '1', coils: '2', ohm: '4', min: '2', sel: -1, ch: '4', to: 'loc', hch: '2', kind: 'big3' },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
@@ -783,7 +783,15 @@
   var EQ_LIVE = null; // mérés közben az utolsó pillanatnyi adat
   function eqTaste(s) { var o = {}; (window.TEQ ? window.TEQ.TASTE : []).forEach(function (k) { o[k] = num(s[k]) || 0; }); return o; }
   function eqFx(s) { var o = {}; String(s.fx || '').split(',').forEach(function (k) { if (k) o[k] = 1; }); return o; }
-  function fLbl(f) { return f >= 1000 ? fmt(f / 1000, f % 1000 ? 1 : 0) + 'k' : String(Math.round(f)); }
+  function fLbl(f) { return f >= 1000 ? fmt(f / 1000, 2) + 'k' : String(Math.round(f)); }
+  // a használt sávok: kész készlet, vagy a saját fejegység frekvenciái (pl. TEYES: oldalanként 9 csúszka)
+  function eqFreqs(s) {
+    var E = window.TEQ;
+    if (s.bands === 'own') { var o = E.parseFreqs(s.ownf); if (o.length >= 2) return o; }
+    return E.BANDS[s.bands] || E.BANDS['10'];
+  }
+  function eqOwnInfo(s) { var n = window.TEQ.parseFreqs(s.ownf).length; return n >= 2 ? T('eq_own_n', { n: n, a: fLbl(eqFreqs(s)[0]), b: fLbl(eqFreqs(s)[n - 1]) }) : T('eq_own_help'); }
+  function eqOwn(s) { return s.bands === 'own' && window.TEQ.parseFreqs(s.ownf).length >= 2; }
   function dbTxt(d) { return (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d), 1) + ' dB'; }
   // logaritmikus frekvenciatengely 20 Hz – 20 kHz
   function fx_(f, x0, w) { return x0 + w * Math.log(f / 20) / Math.log(1000); }
@@ -806,21 +814,26 @@
     return h + '</svg>';
   }
   // grafikus EQ, ahogy a fejegységen kinéz
-  function eqSliders(b, set) {
+  function eqSliders(b, set, from) {
     var names = set === '3' ? [T('eq_b_bass'), T('eq_b_mid'), T('eq_b_treb')] : null;
-    return '<div class="geq">' + b.f.map(function (f, i) {
+    from = from || 0;
+    return '<div class="geq">' + b.f.map(function (f, i) { i += from;
       var d = b.db[i], pct = 50 - Math.max(-6, Math.min(6, d)) / 6 * 42;
       return '<div class="gq' + (d > 0 ? ' up' : d < 0 ? ' dn' : '') + '"><b>' + (d > 0 ? '+' : '') + fmt(d, 1) + '</b><span class="gtr"><i class="gfill" style="' + (d >= 0 ? 'top:' + pct + '%;bottom:50%' : 'top:50%;bottom:' + (100 - pct) + '%') + '"></i><i class="gk" style="top:' + pct + '%"></i></span><small>' + (names ? names[i] : fLbl(f)) + '</small></div>';
     }).join('') + '</div>';
   }
   function eqResult(fn, s, dev) {
-    var E = window.TEQ, set = E.BANDS[s.bands] ? s.bands : '10', b = E.toBands(fn, set, 3);
+    var E = window.TEQ, own = eqOwn(s), set = own ? 'own' : E.BANDS[s.bands] ? s.bands : '10', fr = eqFreqs(s),
+      b = E.toBands(fn, fr, 3, own ? num(s.step) || 1 : 0.5), per = own ? Math.max(1, Math.round(num(s.per)) || 9) : fr.length, pages = Math.ceil(fr.length / per);
+    // oldalakra bontva, ahogy a fejegységen lapozod
+    var page = function (pg) { var a = pg * per, z = Math.min(fr.length, a + per); return { f: b.f.slice(a, z), db: b.db.slice(a, z), shift: b.shift }; };
     var h = '<div class="card"><h3>' + T('eq_res_h') + '</h3>' + eqCurveSVG(fn, b, dev) +
       '<div class="eqleg"><span><i class="l1"></i>' + T('eq_leg_tgt') + '</span>' + (dev ? '<span><i class="l2"></i>' + T('eq_leg_meas') + '</span>' : '') + '</div>' +
-      '<h4>' + T('eq_set_h', { n: set }) + '</h4>' + eqSliders(b, set);
+      '<h4>' + T('eq_set_h', { n: fr.length }) + '</h4>';
+    for (var pg = 0; pg < pages; pg++) h += (pages > 1 ? '<div class="eqpg">' + T('eq_page', { n: pg + 1, m: pages }) + '</div>' : '') + eqSliders(page(pg), set);
     h += '<table class="t">' + b.f.map(function (f, i) {
-      var d = b.db[i], nm = set === '3' ? [T('eq_b_bass'), T('eq_b_mid'), T('eq_b_treb')][i] : fLbl(f) + ' Hz';
-      return '<tr><td>' + nm + '</td><td class="n"><b>' + (d ? dbTxt(d) : '0') + '</b></td><td class="eqdir">' + T(d >= 1.5 ? 'eq_d_up2' : d > 0 ? 'eq_d_up' : d <= -1.5 ? 'eq_d_dn2' : d < 0 ? 'eq_d_dn' : 'eq_d_0') + '</td></tr>';
+      var d = b.db[i], pre = pages > 1 && i % per === 0 ? '<tr><th colspan="3">' + T('eq_page', { n: i / per + 1, m: pages }) + '</th></tr>' : '', nm = set === '3' ? [T('eq_b_bass'), T('eq_b_mid'), T('eq_b_treb')][i] : fLbl(f) + ' Hz';
+      return pre + '<tr><td>' + nm + '</td><td class="n"><b>' + (d ? dbTxt(d) : '0') + '</b></td><td class="eqdir">' + T(d >= 1.5 ? 'eq_d_up2' : d > 0 ? 'eq_d_up' : d <= -1.5 ? 'eq_d_dn2' : d < 0 ? 'eq_d_dn' : 'eq_d_0') + '</td></tr>';
     }).join('') + '</table>';
     if (b.shift) h += MSG('info', T('eq_shift', { d: fmt(b.shift, 1) }));
     h += '<details class="eqrules"><summary>' + T('eq_rules_h') + '</summary><ul>' + T('eq_rules').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></details></div>';
@@ -852,7 +865,7 @@
     });
     var sp = eqSpk();
     if (sp.length) { y += 6; h += '<text class="eqsec" x="' + x0 + '" y="' + (y + 10) + '">' + T('eq_map_spk') + '</text>'; y += 16; sp.forEach(function (q) { h += bar(q[1], q[2], y, 18, 'fs', '', T('eqs_' + q[0])); y += 22; }); }
-    var bs = E.BANDS[s.bands] || E.BANDS['10'];
+    var bs = eqFreqs(s);
     y += 4; h += bs.map(function (f) { var xx = fx_(f, x0, w).toFixed(1); return '<line class="fbm" x1="' + xx + '" y1="20" x2="' + xx + '" y2="' + y + '"/><text class="fbt" x="' + xx + '" y="' + (y + 11) + '">' + fLbl(f) + '</text>'; }).join('');
     y += 16;
     h += eqAxis(x0, w, y, y + 2);
@@ -876,7 +889,10 @@
       if (!E) return info(T('loading'));
       var tab = ['taste', 'fix', 'meas', 'map'].indexOf(s.tab) > -1 ? s.tab : 'taste';
       var h = '<p class="intro">' + T('eq_intro') + '</p><div class="card">' + SEG('tab', [['taste', T('eq_t_taste')], ['fix', T('eq_t_fix')], ['meas', T('eq_t_meas')], ['map', T('eq_t_map')]]) +
-        '<div class="fld wide mt"><label>' + T('eq_bands') + '</label>' + SEG('bands', [['3', T('eq_b3')], ['5', '5'], ['7', '7'], ['10', '10']]) + '<div class="hint">' + T('eq_bands_hint') + '</div></div></div>';
+        '<div class="fld wide mt"><label>' + T('eq_bands') + '</label>' + SEG('bands', [['3', T('eq_b3')], ['5', '5'], ['7', '7'], ['10', '10'], ['own', T('eq_b_own')]]) + '<div class="hint">' + T('eq_bands_hint') + '</div></div>' +
+        (s.bands === 'own' ? '<div class="fields">' + F('ownf', T('eq_own_f'), '', { wide: true, ph: '20, 25, 31, 40, 50, 62, 70, 80, 90, …' }) +
+          '<div class="fld"><label>' + T('eq_own_per') + '</label>' + CHIPS('per', [['5', '5'], ['7', '7'], ['9', '9'], ['10', '10']]) + '</div>' +
+          '<div class="fld"><label>' + T('eq_own_step') + '</label>' + SEG('step', [['0.5', '0,5 dB'], ['1', '1 dB']]) + '</div></div><div class="hint" id="eqownn">' + eqOwnInfo(s) + '</div>' : '') + '</div>';
       if (tab === 'taste') {
         var tv = eqTaste(s);
         h += '<div class="card"><h3>' + T('eq_pre_h') + '</h3><div class="chips eqpre">' + EQP.map(function (k) {
@@ -911,6 +927,7 @@
       if (window.TMeter) window.TMeter.setCal(num(s.cal) || 105);
       var tab = ['taste', 'fix', 'meas', 'map'].indexOf(s.tab) > -1 ? s.tab : 'taste', tv = eqTaste(s), fx = eqFx(s);
       E.TASTE.forEach(function (k) { var v = $('#eqv_' + k); if (v) v.textContent = (tv[k] > 0 ? '+' : '') + tv[k]; });
+      var on_ = $('#eqownn'); if (on_) on_.textContent = eqOwnInfo(s);
       if (tab === 'taste') {
         var match = EQP.filter(function (k) { return E.TASTE.every(function (q) { return E.PRESETS[k][q] === tv[q]; }); })[0];
         $$('[data-eqp]').forEach(function (b) { b.classList.toggle('on', b.dataset.eqp === match); });

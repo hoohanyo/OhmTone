@@ -51,10 +51,18 @@
   // a célgörbe: ízlés + panaszok
   function target(t, fx) { var fl = tasteFilters(t).concat(fixFilters(fx)); return function (f) { return gainAt(fl, f); }; }
   // görbe → csúszkaállások; ha valahol túl sok az emelés, minden sávot ugyanannyival lejjebb vesz (a hangkép marad, nem torzít)
-  function toBands(fn, set, cap) {
-    var fr = BANDS[set] || BANDS['10'], v = fr.map(function (f) { return fn(f); });
+  // set: a fenti sávkészlet kulcsa, vagy saját frekvencialista (tömb); step: kerekítés dB-ben (alap 0,5)
+  function toBands(fn, set, cap, step) {
+    var fr = Array.isArray(set) ? set : (BANDS[set] || BANDS['10']), v = fr.map(function (f) { return fn(f); }), st = step > 0 ? step : 0.5;
     var mx = Math.max.apply(null, v), shift = mx > (cap == null ? 3 : cap) ? mx - (cap == null ? 3 : cap) : 0;
-    return { f: fr, db: v.map(function (x) { var r = Math.round((x - shift) * 2) / 2; return r === 0 ? 0 : r; }), shift: Math.round(shift * 2) / 2 };
+    return { f: fr, db: v.map(function (x) { var r = Math.round((x - shift) / st) * st; return Math.abs(r) < 1e-9 ? 0 : r; }), shift: Math.round(shift * 2) / 2 };
+  }
+  // saját frekvencialista szövegből ("20, 25, 31 …"): 15 Hz – 22 kHz, növekvő, ismétlés nélkül
+  function parseFreqs(txt) {
+    var out = [];
+    // tizedes csak „k”-val együtt (1,25k), különben a vessző elválasztó: „50,62” = 50 és 62
+    String(txt || '').replace(/(\d+[.,]\d+)\s*k|(\d+)\s*(k)?/gi, function (m, d, n, k) { var f = d ? parseFloat(d.replace(',', '.')) * 1000 : parseFloat(n) * (k ? 1000 : 1); if (f >= 15 && f <= 22000 && out.indexOf(f) < 0) out.push(f); return m; });
+    return out.sort(function (a, b) { return a - b; });
   }
   // mérés: 1/3 oktávos szintek (dB) → eltérés a középértéktől (125 Hz – 8 kHz átlaga)
   function deviation(levels) {
@@ -91,6 +99,6 @@
   }
   // gyári hangszínszabályzó lépései: ha nem dB-ben jelöl, egy lépés jellemzően 1–2 dB
   var api = { BANDS: BANDS, THIRD: THIRD, TASTE: TASTE, PRESETS: PRESETS, FIX: FIX, ZONES: ZONES, INSTR: INSTR,
-    gainAt: gainAt, target: target, toBands: toBands, deviation: deviation, fromMeasure: fromMeasure, aWeight: aWeight };
+    gainAt: gainAt, target: target, toBands: toBands, parseFreqs: parseFreqs, deviation: deviation, fromMeasure: fromMeasure, aWeight: aWeight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TEQ = api;
 })(this);

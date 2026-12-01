@@ -550,3 +550,4 @@ svg.dgm .dwg:hover .dw{stroke-width:3.6}
 .eqmap .fbm{stroke:var(--mu);stroke-width:1;stroke-dasharray:2 3;opacity:.6;pointer-events:none}
 #eqtip{margin-top:10px}
 .eqmap .fit.in{fill:#1a1206;font-weight:700;pointer-events:none}
+.eqpg{font-size:12px;font-weight:700;color:var(--mu);margin:10px 2px -2px;letter-spacing:.3px}
