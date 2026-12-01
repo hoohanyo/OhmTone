@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.4.1';
+  var APP_VERSION = '1.4.2';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -1534,7 +1534,7 @@
     tab = t; toneOff(); WZ = null;
     $$('#bnav button').forEach(function (b, i) { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) $('.bn-ind').style.left = (i * 25) + '%'; });
     document.body.classList.toggle('home', t === 'tools');
-    if (t === 'tools') viewTools(); else if (t === 'garage') viewGarage(); else if (t === 'help') viewHelp(); else viewSettings();
+    if (t === 'tools') viewTools(); else if (t === 'garage') { viewGarage(); loadComm(true); } else if (t === 'help') viewHelp(); else viewSettings();
   }
 
   /* ---------- téma, nyelv ---------- */
