@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.4.2';
+  var APP_VERSION = '1.4.4';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -1494,14 +1494,23 @@
   function setHeader(t, sub, back) { $('#title').textContent = t; $('#subtitle').textContent = sub || ''; $('#back').hidden = !back; $('#today').hidden = !!back; }
   function mount(html) { var v = $('#view'); v.innerHTML = html; v.classList.remove('view-in'); void v.offsetWidth; v.classList.add('view-in'); window.scrollTo(0, 0); }
 
+  // az LCD jobb felső sarka: az aktív autó gyári hangszóróméretei, ennek hiányában rádiós sztereójelzés
+  function lcdRight() {
+    var c = activeCar(), z = function (id) { var x = C.SPK.filter(function (q) { return q.id === id; })[0]; return x ? x.cm.replace(',', dec()) : ''; };
+    if (c && ((c.front && c.front !== '-') || (c.rear && c.rear !== '-'))) {
+      var f = c.front && c.front !== '-' ? z(c.front) : '–', r = c.rear && c.rear !== '-' ? z(c.rear) : '–';
+      return esc(f + ' / ' + r + ' cm');
+    }
+    return '<i class="stdot"></i>ST';
+  }
   function viewTools() {
     curId = null; setHeader('Tunify', T('app_sub'), false);
     var bars = [38, 62, 80, 92, 85, 70, 76, 60, 52, 58, 66, 48, 40, 46, 36, 30, 26, 22];
-    mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span>' + APP_VERSION + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + (activeCar() ? T('lcd_car', { n: esc(carName(activeCar())) }) : T('hello')) + '</div><div class="spec" aria-hidden="true">' +
+    mount('<div class="hu" aria-hidden="false"><div class="knob" aria-hidden="true"><span class="mini-woofer"><b></b><i></i><i></i></span><small>BASS</small><u></u></div><div class="lcd"><div class="l1"><span>' + T('app_sub') + '</span><span class="lcdr">' + lcdRight() + '</span></div><div class="l2">TUNIFY</div><div class="l3">' + (activeCar() ? esc(carName(activeCar())) : '') + '</div><div class="spec" aria-hidden="true">' +
       bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + '<h2 class="sect">' + T('home_plan') + '</h2><div class="banners">' +
       '<button class="tool gbanner" data-open="proj"><span class="ti">' + ic('project') + '</span><span class="tt"><b>' + T('pj_name_h') + '</b><span>' + T('pj_desc') + '</span></span><span class="tag">' + ((S.projects || []).length) + '</span></button>' +
       (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() +
-      '<button class="tool gbanner" data-open="diag"><i class="badge">' + T('new') + '</i><span class="ti">' + ic('plug') + '</span><span class="tt"><b>' + T('diag_name') + '</b><span>' + T('diag_desc') + '</span></span></button>' +
+      '<button class="tool gbanner" data-open="diag"><span class="ti">' + ic('plug') + '</span><span class="tt"><b>' + T('diag_name') + '</b><span>' + T('diag_desc') + '</span></span></button>' +
       '<button class="tool gbanner" data-open="tone"><span class="ti">' + ic('wave') + '</span><span class="tt"><b>' + T('tone_name') + '</b><span>' + T('tone_desc') + '</span></span></button></div>' +
       '<h2 class="sect">' + T('home_calc') + '</h2><div class="grid">' +
       Object.keys(CALCS).filter(function (k) { return !CALCS[k].hidden; }).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
