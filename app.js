@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.4';
+  var APP_VERSION = '1.4.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -799,7 +799,7 @@
       var tp = DTOP.indexOf(s.topic) > -1 ? s.topic : 'coil', D = window.TDiag, h = '';
       if (tp === 'coil') h = impBlock(s);
       else h = '<div class="card"><div class="dbox">' + (tp === 'bridge' ? D.bridge({ ch: num(s.ch) }, T) : tp === 'xo' ? D.xo({}, T) : tp === 'hl' ? D.hl({ to: s.to, ch: num(s.hch) }, T) : D.power({ kind: s.kind }, T)) + '</div>' +
-        (tp === 'power' ? '<div class="hint">' + T('dg_pw_' + s.kind) + '</div>' : '') + (tp === 'hl' ? '<div class="hint">' + T('dg_iso_note') + '</div>' : '') + '</div>';
+        '<div id="dtip">' + MSG('info', T('wr_tap')) + '</div>' + (tp === 'power' ? '<div class="hint">' + T('dg_pw_' + s.kind) + '</div>' : '') + (tp === 'hl' ? '<div class="hint">' + T('dg_iso_note') + '</div>' : '') + '</div>';
       var wk = tp === 'power' ? 'power_' + s.kind : tp;
       h += '<div class="card"><h3>' + T('dg_watch') + '</h3>' + (DWATCH[wk] || []).map(function (w) { return '<div class="gtip ' + w[0] + '"><span class="gk">' + ic(KIND_IC[w[0]]) + T('k_' + w[0]) + '</span><div>' + T('dg_w_' + wk + '_' + w[1]) + '</div></div>'; }).join('') + '</div>';
       $('#out').innerHTML = h;
@@ -877,7 +877,7 @@
         return '<tr class="clk' + (i === sel ? ' sel' : '') + (ok ? '' : ' dim') + '" data-sel="' + i + '"><td>' + impDesc(o, n) + (o.coil && n > 1 ? '<br><small style="color:var(--mu)">' + T(o.coil === 'ser' ? 'in_ser' : 'in_par') + '</small>' : '') + '</td><td class="n"><b>' + fmt(o.z, 2) + ' Ω</b>' + (ok ? '<span class="tag">' + T('ok') + '</span>' : '<span class="tag no">' + T('low') + '</span>') + '</td></tr>';
       }).join('') + '</table><div class="hint">' + T('imp_tap') + '</div></div>';
     var o = list[sel];
-    h += '<div class="card"><h3>' + T('imp_wire_h', { z: fmt(o.z, 2) + ' Ω' }) + '</h3>' + (window.TDiag && n <= 4 ? '<div class="dbox">' + window.TDiag.coil({ n: n, coils: num(s.coils), how: o.coil, groups: o.groups, inGroup: o.inGroup }, T) + '</div><div class="hint">' + T('dg_coil_hint') + '</div>' : impDiag(o, n, num(s.coils), num(s.ohm))) + '</div>';
+    h += '<div class="card"><h3>' + T('imp_wire_h', { z: fmt(o.z, 2) + ' Ω' }) + '</h3>' + (window.TDiag && n <= 4 ? '<div class="dbox">' + window.TDiag.coil({ n: n, coils: num(s.coils), how: o.coil, groups: o.groups, inGroup: o.inGroup }, T) + '</div><div id="dtip">' + MSG('info', T('wr_tap')) + '</div><div class="hint">' + T('dg_coil_hint') + '</div>' : impDiag(o, n, num(s.coils), num(s.ohm))) + '</div>';
     return h;
   }
   function impDiag(o, n, coils, ohm) {
@@ -1598,6 +1598,14 @@
     }
     var go_ = e.target.closest('[data-gopen]');
     if (go_ && curId === 'guide') { var gs = cur(), gi = +go_.dataset.gopen; gs.open = gs.open === gi ? -1 : gi; save(); var yy0 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy0); var el0 = $('.gstep.open'); if (el0 && el0.getBoundingClientRect().top < 60) el0.scrollIntoView({ block: 'start' }); return; }
+    var dw = e.target.closest('[data-dw]');
+    if (dw) {
+      var da = {}; try { da = JSON.parse(dw.dataset.da || '{}'); } catch (e4) { da = {}; }
+      if (da.pos) da.pos = T('wp_' + da.pos); if (da.col) da.col = T(da.col);
+      $$('.dwg.sel').forEach(function (x) { x.classList.remove('sel'); }); dw.classList.add('sel');
+      var dt = $('#dtip'); if (dt) dt.innerHTML = '<div class="wtip ' + (dw.querySelector('.dw.pw') ? 'pw' : dw.querySelector('.dw.gn') ? 'gn' : dw.querySelector('.dw.rm') ? 'rm' : dw.querySelector('.dw.sg') ? 'sg' : 'sp') + '"><b>' + T('dw_' + dw.dataset.dw + '_t', da) + '</b><div>' + T('dw_' + dw.dataset.dw, da) + '</div></div>';
+      return;
+    }
     var dg = e.target.closest('[data-dgo]');
     if (dg && WIRE) { diagFromProj(dg.dataset.dgo, WIRE.p, WIRE.car); return; }
     var pq = e.target.closest('[data-pq]');

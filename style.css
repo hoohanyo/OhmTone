@@ -502,3 +502,7 @@ svg.dgm .gsym{fill:none;stroke:var(--mu);stroke-width:2.4;stroke-linecap:round}
 [data-dgo] svg{width:14px;height:14px;vertical-align:-2px}
 .chip[data-dgo]{display:inline-flex;align-items:center;gap:6px}
 .chip[data-dgo] svg{display:inline-block;flex:none}
+svg.dgm .dh{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+svg.dgm .dwg.sel .dw,svg.dgm .dwg.sel .iso:not(.st){stroke-width:6;filter:drop-shadow(0 0 4px currentColor)}
+svg.dgm .dwg:hover .dw{stroke-width:3.6}
+#dtip>.msg{margin-top:10px}
