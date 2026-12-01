@@ -462,3 +462,43 @@ svg.wiring .bx.loc text{font-size:10px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.ok{border-left:4px solid #43a047}.toast.info{border-left:4px solid #1e88e5}.toast.err{border-left:4px solid #e53935}
 .uprod a.btn,.uprod a.btn:visited{text-decoration:none;color:var(--tx);flex:none}
+
+/* ===== 1.4: bekötési rajztár ===== */
+.dbox{border:1px solid var(--line);border-radius:12px;background:var(--card2);box-shadow:var(--well,none);padding:8px;overflow-x:auto}
+svg.dgm{display:block;width:100%;height:auto;min-width:300px;font-family:inherit}
+svg.dgm text{fill:var(--tx);font-size:10px}
+svg.dgm text.bt{font-size:11.5px;font-weight:700}
+svg.dgm text.sm{fill:var(--mu);font-size:9.5px}
+svg.dgm text.lb{fill:var(--mu);font-size:10.5px;font-weight:600}
+svg.dgm text.tm{font-size:12px;font-weight:700}
+svg.dgm text.acc{fill:var(--ac);font-weight:700}
+svg.dgm text.num{fill:var(--ac);font-size:13px;font-weight:800}
+svg.dgm .db{fill:var(--card);stroke:var(--line);stroke-width:1.3}
+svg.dgm .db.amp,svg.dgm .db.hu,svg.dgm .db.loc{stroke:var(--ac)}
+svg.dgm .db.bat{stroke:#e53935}
+svg.dgm .db.sub,svg.dgm .db.spk{stroke:#ff9800}
+svg.dgm .dspk{fill:none;stroke:var(--mu);stroke-width:1.2;stroke-dasharray:5 4}
+svg.dgm .dcoil{fill:var(--card);stroke:var(--tx);stroke-width:1.2}
+svg.dgm .dzz{fill:none;stroke:var(--ac);stroke-width:1.6;stroke-linejoin:round}
+svg.dgm .dw{fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+svg.dgm .dw.sp{stroke:#ff9800}
+svg.dgm .dw.sp.lk{stroke-dasharray:6 3}
+svg.dgm .dw.pw{stroke:#e53935;stroke-width:4}
+svg.dgm .dw.gn{stroke:var(--mu);stroke-width:4}
+svg.dgm .dw.big{stroke-width:6}
+svg.dgm .dw.rm{stroke:#1e88e5;stroke-width:2}
+svg.dgm .dw.sg{stroke:#43a047;stroke-dasharray:5 3}
+svg.dgm .dt{stroke:var(--card);stroke-width:1.2}
+svg.dgm .dt.pl{fill:#e53935}svg.dgm .dt.mi{fill:#9e9e9e}svg.dgm .dt.jn{fill:var(--tx)}svg.dgm .dt.off{fill:var(--card);stroke:var(--mu)}svg.dgm .dt.fz{fill:var(--ac)}
+svg.dgm .iso{fill:none;stroke-width:4;stroke-linecap:round}
+svg.dgm .iso.st{stroke:#111;stroke-width:4;stroke-dasharray:3 7}
+svg.dgm .brk{fill:none;stroke:var(--ac);stroke-width:1.2;stroke-dasharray:3 3}
+svg.dgm .jmp{fill:var(--card2);stroke:var(--mu)}
+svg.dgm .gsym{fill:none;stroke:var(--mu);stroke-width:2.4;stroke-linecap:round}
+.dtabs .chip{font-weight:600}
+.qk{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:6px}
+@media(min-width:520px){.qk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.qk small{display:block;color:var(--mu);font-size:11.5px;margin-bottom:4px}
+[data-dgo] svg{width:14px;height:14px;vertical-align:-2px}
+.chip[data-dgo]{display:inline-flex;align-items:center;gap:6px}
+.chip[data-dgo] svg{display:inline-block;flex:none}

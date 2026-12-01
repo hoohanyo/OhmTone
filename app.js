@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.3';
+  var APP_VERSION = '1.4';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -57,6 +57,7 @@
     guide: { done: {}, open: 0 },
     proj: { cur: null, open: 0 },
     tone: { vol: '0.25' },
+    diag: { topic: 'coil', n: '1', coils: '2', ohm: '4', min: '2', sel: -1, ch: '4', to: 'loc', hch: '2', kind: 'big3' },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
     amp: { ampRms: '', spkRms: '', n: '1' },
@@ -546,10 +547,13 @@
   }
   var WIRE = null; // az utoljára rajzolt vezetékek (a koppintáshoz)
   function wiringSVG(p) { return window.TWire ? window.TWire.build(wiringModel(p), T) : null; }
-  function wiringHTML(p, car) {
+  function wiringHTML(p, car, ro) {
     var w = wiringSVG(p); if (!w) return '';
     WIRE = { wires: w.wires, p: p, car: car };
-    return '<div class="card"><h3>' + T('wr_h') + '</h3><p class="intro" style="margin:0 0 8px">' + T('wr_intro') + '</p><div class="wbox">' + w.svg + '</div><div id="wtip">' + MSG('info', T('wr_tap')) + '</div></div>';
+    var dl = window.TDiag ? diagLinks(p, car) : [];
+    return '<div class="card"><h3>' + T('wr_h') + '</h3><p class="intro" style="margin:0 0 8px">' + T('wr_intro') + '</p><div class="wbox">' + w.svg + '</div><div id="wtip">' + MSG('info', T('wr_tap')) + '</div>' +
+      (dl.length ? '<h4 class="mt">' + T('dg_more_h') + '</h4><div class="chips">' + dl.map(function (k) { return '<button class="chip" data-dgo="' + k + '">' + ic('plug') + ' ' + T('dg_t_' + k) + '</button>'; }).join('') + '</div>' : '') +
+      (ro ? '' : quickHTML(p)) + '</div>';
   }
   function wireTip(i) {
     var x = WIRE && WIRE.wires[i]; if (!x) return '';
@@ -558,7 +562,8 @@
     var body = T(x.k, a);
     if (x.k === 'wr_sub') { var c = r.checks.filter(function (k) { return k.k === 'pc_sub_wiring'; })[0]; body = c ? ckText(c) + ' ' + T('wr_sub_cable') : T('wr_sub_nohow'); }
     if ((x.k === 'wr_power' || x.k === 'wr_power_br' || x.k === 'wr_bat') && !cab) body += ' ' + T('wr_need_amp');
-    return '<div class="wtip ' + x.cls + '"><b>' + T(x.k + '_t', a) + '</b><div>' + body + '</div></div>';
+    var dk = x.k === 'wr_sub' ? 'coil' : (x.k === 'wr_loc_in' || x.k === 'wr_dsp_in') ? 'hl' : (x.k === 'wr_bat' || x.k === 'wr_power') ? 'power' : '';
+    return '<div class="wtip ' + x.cls + '"><b>' + T(x.k + '_t', a) + '</b><div>' + body + '</div>' + (dk && window.TDiag ? '<button class="btn sm mt" data-dgo="' + dk + '">' + T('dg_open') + ' →</button>' : '') + '</div>';
   }
 
   /* ----- megosztás linkkel (csak olvasható) ----- */
@@ -601,7 +606,7 @@
       var p = SHARED.p, car = SHARED.car, sm = projSummary(p, car, true);
       return '<div class="card"><h3>' + esc(p.name || T('pj_untitled')) + '</h3>' + (car ? '<p class="intro" style="margin:0 0 8px">' + esc(carName(car)) + '</p>' : '') + MSG('info', T('sh_ro')) +
         '<div class="row mt"><button class="btn ac" data-act="shimport">' + T('sh_import') + '</button></div></div>' +
-        '<div class="card pstat">' + pstat(sm.cnt) + '</div><div class="card"><h3>' + T('ps_h') + '</h3>' + sm.html + '</div>' + wiringHTML(p, car);
+        '<div class="card pstat">' + pstat(sm.cnt) + '</div><div class="card"><h3>' + T('ps_h') + '</h3>' + sm.html + '</div>' + wiringHTML(p, car, true);
     },
     out: function () {}
   };
@@ -768,6 +773,78 @@
   });
   function toneOff() { if (window.TTone && TONE_ST) window.TTone.stop(); }
 
+  /* ===== BEKÖTÉSI RAJZTÁR (részletrajzok) ===== */
+  var DTOP = ['coil', 'bridge', 'xo', 'hl', 'power'];
+  var DWATCH = { coil: [['warn', 1], ['tip', 2], ['tip', 3]], bridge: [['warn', 1], ['tip', 2], ['tip', 3]], xo: [['tip', 1], ['trick', 2], ['warn', 3]],
+    hl: [['warn', 1], ['tip', 2], ['trick', 3]], power_big3: [['tip', 1], ['warn', 2]], power_cap: [['warn', 1], ['tip', 2]], power_batt2: [['warn', 1], ['tip', 2], ['tip', 3]] };
+  CALCS.diag = {
+    ic: 'plug', hidden: true,
+    form: function (s) {
+      if (!window.TDiag) return info(T('loading'));
+      var tp = DTOP.indexOf(s.topic) > -1 ? s.topic : 'coil';
+      var h = '<p class="intro">' + T('dg_intro') + '</p><div class="card"><div class="chips dtabs" data-seg="topic">' + DTOP.map(function (k) { return '<button class="chip' + (tp === k ? ' on' : '') + '" data-v="' + k + '">' + T('dg_t_' + k) + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="card"><h3>' + T('dg_t_' + tp) + '</h3><p class="intro" style="margin:0 0 10px">' + T('dg_d_' + tp) + '</p><div class="fields">';
+      if (tp === 'coil') h += '<div class="fld wide"><label>' + T('f_nspk') + '</label>' + CHIPS('n', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_coil') + '</label>' + SEG('coils', [['1', T('svc')], ['2', T('dvc')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_ohm') + '</label>' + CHIPS('ohm', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω'], ['8', '8 Ω']]) + '</div>' +
+        '<div class="fld wide"><label>' + T('f_min') + '</label>' + CHIPS('min', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω']]) + '</div>';
+      if (tp === 'bridge') h += '<div class="fld wide"><label>' + T('dg_amp_kind') + '</label>' + SEG('ch', [['2', T('dg_ch2')], ['4', T('dg_ch4')]]) + '</div>';
+      if (tp === 'hl') h += '<div class="fld wide"><label>' + T('dg_hl_to') + '</label>' + SEG('to', [['loc', T('dg_loc')], ['amp', T('dg_amp_hl_o')]]) + '</div>' +
+        '<div class="fld wide"><label>' + T('dg_hl_ch') + '</label>' + SEG('hch', [['2', T('dg_front_only')], ['4', T('dg_front_rear')]]) + '</div>';
+      if (tp === 'power') h += '<div class="fld wide"><label>' + T('dg_pw_kind') + '</label>' + SEG('kind', [['big3', 'Big 3'], ['cap', T('dg_cap')], ['batt2', T('dg_batt2')]]) + '</div>';
+      return h + '</div></div><div id="out"></div>';
+    },
+    out: function (s) {
+      if (!window.TDiag) return;
+      var tp = DTOP.indexOf(s.topic) > -1 ? s.topic : 'coil', D = window.TDiag, h = '';
+      if (tp === 'coil') h = impBlock(s);
+      else h = '<div class="card"><div class="dbox">' + (tp === 'bridge' ? D.bridge({ ch: num(s.ch) }, T) : tp === 'xo' ? D.xo({}, T) : tp === 'hl' ? D.hl({ to: s.to, ch: num(s.hch) }, T) : D.power({ kind: s.kind }, T)) + '</div>' +
+        (tp === 'power' ? '<div class="hint">' + T('dg_pw_' + s.kind) + '</div>' : '') + (tp === 'hl' ? '<div class="hint">' + T('dg_iso_note') + '</div>' : '') + '</div>';
+      var wk = tp === 'power' ? 'power_' + s.kind : tp;
+      h += '<div class="card"><h3>' + T('dg_watch') + '</h3>' + (DWATCH[wk] || []).map(function (w) { return '<div class="gtip ' + w[0] + '"><span class="gk">' + ic(KIND_IC[w[0]]) + T('k_' + w[0]) + '</span><div>' + T('dg_w_' + wk + '_' + w[1]) + '</div></div>'; }).join('') + '</div>';
+      $('#out').innerHTML = h;
+    }
+  };
+  // részletrajz megnyitása a projekt adataival
+  function diagFromProj(kind, p, car) {
+    var d = S.c.diag, n = projNum(p), r = projEval(p, car);
+    d.topic = kind;
+    if (kind === 'coil') {
+      d.n = String(Math.min(4, n.sub.n)); d.coils = String(n.sub.coils); d.ohm = String(n.sub.ohm); d.sel = -1;
+      var c = r.checks.filter(function (x) { return x.k === 'pc_sub_wiring'; })[0];
+      d.min = c && c.a.z >= 1 ? String(c.a.z >= 4 ? 4 : c.a.z >= 2 ? 2 : 1) : '2';
+    }
+    if (kind === 'hl') { d.to = 'loc'; d.hch = (n.rr.on && n.rr.src === 'amp') ? '4' : '2'; }
+    if (kind === 'bridge') d.ch = n.amp1.ch >= 4 ? '4' : '2';
+    if (kind === 'power') d.kind = r.I > 120 ? 'batt2' : 'big3';
+    save(); openCalc('diag');
+  }
+  function diagLinks(p, car) {
+    var n = projNum(p), r = projEval(p, car), m = wiringModel(p), out = [];
+    if (n.sub.on) out.push('coil');
+    if (n.fr.type === 'comp' || (n.rr.on && n.rr.type === 'comp')) out.push('xo');
+    if (m.loc || (m.dsp && !n.hu.rca)) out.push('hl');
+    if (m.amp1 && n.amp1.ch >= 4 && !(n.rr.on && n.rr.src === 'amp') && !(n.dsp.on && n.dsp.active)) out.push('bridge');
+    if (r.I > 60) out.push('power');
+    return out;
+  }
+  // gyors változtatás a rajz alatt: a projekt mezőit írja, a rajz azonnal frissül
+  function quickHTML(p) {
+    var n = projNum(p), rr = !n.rr.on ? 'off' : n.rr.src, chip = function (k, v, on, l) { return '<button class="chip' + (on ? ' on' : '') + '" data-pq="' + k + ':' + v + '">' + l + '</button>'; };
+    return '<h4 class="mt">' + T('qk_h') + '</h4><div class="qk">' +
+      '<div><small>' + T('qk_hu') + '</small><div class="chips">' + chip('hu', '0', !n.hu.rca, T('qk_hu_f')) + chip('hu', 'rca', !!n.hu.rca, T('qk_hu_rca')) + '</div></div>' +
+      '<div><small>' + T('qk_rr') + '</small><div class="chips">' + chip('rr', 'off', rr === 'off', T('pj_none')) + chip('rr', 'hu', rr === 'hu', T('qk_from_hu')) + chip('rr', 'amp', rr === 'amp', T('qk_from_amp')) + '</div></div>' +
+      '<div><small>' + T('qk_sub') + '</small><div class="chips">' + chip('sub', '0', !n.sub.on, T('pj_none')) + chip('sub', '1', n.sub.on, T('pj_yes')) + '</div></div>' +
+      '<div><small>DSP</small><div class="chips">' + chip('dsp', '0', !n.dsp.on, T('pj_none')) + chip('dsp', '1', n.dsp.on, T('pj_yes')) + '</div></div></div>';
+  }
+  function quickSet(p, kv) {
+    var k = kv.split(':')[0], v = kv.split(':')[1];
+    if (k === 'hu') p.hu.rca = v === '0' ? '0' : (p.hu.rca && p.hu.rca !== '0' ? p.hu.rca : '2');
+    if (k === 'rr') { if (v === 'off') p.rr.on = '0'; else { p.rr.on = '1'; p.rr.src = v; } }
+    if (k === 'sub') { p.sub.on = v; p.amp2.on = v; }
+    if (k === 'dsp') p.dsp.on = v;
+  }
+
   /* ===== IMPEDANCIA ===== */
   function impDesc(o, n) {
     if (n === 1) return o.coil ? T(o.coil === 'ser' ? 'two_ser' : 'two_par') : T('single_coil');
@@ -786,21 +863,23 @@
         '<div class="fld wide"><label>' + T('f_min') + '</label>' + CHIPS('min', [['1', '1 Ω'], ['2', '2 Ω'], ['4', '4 Ω']]) + '</div>' +
         '</div></div><div id="out"></div>';
     },
-    out: function (s) {
-      var n = num(s.n), r = C.impedance({ n: n, coils: num(s.coils), ohm: num(s.ohm) }), min = num(s.min);
-      if (r.err) { $('#out').innerHTML = MSG('err', T(r.err)); return; }
-      var list = r.list, sel = s.sel;
-      if (!(sel >= 0 && sel < list.length)) { sel = -1; list.forEach(function (o, i) { if (sel < 0 && o.z >= min) sel = i; }); if (sel < 0) sel = list.length - 1; }
-      var h = '<div class="card"><h3>' + T('imp_list') + '</h3><table class="t"><tr><th>' + T('th_conn') + '</th><th class="n">' + T('th_load') + '</th></tr>' +
-        list.map(function (o, i) {
-          var ok = o.z >= min;
-          return '<tr class="clk' + (i === sel ? ' sel' : '') + (ok ? '' : ' dim') + '" data-sel="' + i + '"><td>' + impDesc(o, n) + (o.coil && n > 1 ? '<br><small style="color:var(--mu)">' + T(o.coil === 'ser' ? 'in_ser' : 'in_par') + '</small>' : '') + '</td><td class="n"><b>' + fmt(o.z, 2) + ' Ω</b>' + (ok ? '<span class="tag">' + T('ok') + '</span>' : '<span class="tag no">' + T('low') + '</span>') + '</td></tr>';
-        }).join('') + '</table><div class="hint">' + T('imp_tap') + '</div></div>';
-      var o = list[sel];
-      h += '<div class="card"><h3>' + T('imp_wire_h', { z: fmt(o.z, 2) + ' Ω' }) + '</h3>' + impDiag(o, n, num(s.coils), num(s.ohm)) + '</div>';
-      $('#out').innerHTML = h;
-    }
+    out: function (s) { $('#out').innerHTML = impBlock(s); }
   };
+  // tekercs-/hangszóró-bekötési lista és rajz (az impedancia-kalkulátor és a rajztár közös része)
+  function impBlock(s) {
+    var n = num(s.n), r = C.impedance({ n: n, coils: num(s.coils), ohm: num(s.ohm) }), min = num(s.min);
+    if (r.err) return MSG('err', T(r.err));
+    var list = r.list, sel = s.sel;
+    if (!(sel >= 0 && sel < list.length)) { sel = -1; list.forEach(function (o, i) { if (sel < 0 && o.z >= min) sel = i; }); if (sel < 0) sel = list.length - 1; }
+    var h = '<div class="card"><h3>' + T('imp_list') + '</h3><table class="t"><tr><th>' + T('th_conn') + '</th><th class="n">' + T('th_load') + '</th></tr>' +
+      list.map(function (o, i) {
+        var ok = o.z >= min;
+        return '<tr class="clk' + (i === sel ? ' sel' : '') + (ok ? '' : ' dim') + '" data-sel="' + i + '"><td>' + impDesc(o, n) + (o.coil && n > 1 ? '<br><small style="color:var(--mu)">' + T(o.coil === 'ser' ? 'in_ser' : 'in_par') + '</small>' : '') + '</td><td class="n"><b>' + fmt(o.z, 2) + ' Ω</b>' + (ok ? '<span class="tag">' + T('ok') + '</span>' : '<span class="tag no">' + T('low') + '</span>') + '</td></tr>';
+      }).join('') + '</table><div class="hint">' + T('imp_tap') + '</div></div>';
+    var o = list[sel];
+    h += '<div class="card"><h3>' + T('imp_wire_h', { z: fmt(o.z, 2) + ' Ω' }) + '</h3>' + (window.TDiag && n <= 4 ? '<div class="dbox">' + window.TDiag.coil({ n: n, coils: num(s.coils), how: o.coil, groups: o.groups, inGroup: o.inGroup }, T) + '</div><div class="hint">' + T('dg_coil_hint') + '</div>' : impDiag(o, n, num(s.coils), num(s.ohm))) + '</div>';
+    return h;
+  }
   function impDiag(o, n, coils, ohm) {
     var g = o.groups, k = o.inGroup, bw = 104, bh = 44, gap = 22, W = Math.max(320, 90 + k * (bw + gap)), rowH = bh + 26, H = 30 + g * rowH;
     var xL = 30, xR = W - 20, svg = '<svg class="diag" viewBox="0 0 ' + W + ' ' + H + '">';
@@ -1422,7 +1501,8 @@
       bars.map(function (h, i) { return '<u style="height:' + h + '%;animation-duration:' + (0.45 + (i % 5) * 0.13).toFixed(2) + 's;animation-delay:-' + (i * 0.11).toFixed(2) + 's"></u>'; }).join('') + '</div></div></div>' + '<h2 class="sect">' + T('home_plan') + '</h2><div class="banners">' +
       '<button class="tool gbanner" data-open="proj"><span class="ti">' + ic('project') + '</span><span class="tt"><b>' + T('pj_name_h') + '</b><span>' + T('pj_desc') + '</span></span><span class="tag">' + ((S.projects || []).length) + '</span></button>' +
       (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() +
-      '<button class="tool gbanner" data-open="tone"><i class="badge">' + T('new') + '</i><span class="ti">' + ic('wave') + '</span><span class="tt"><b>' + T('tone_name') + '</b><span>' + T('tone_desc') + '</span></span></button></div>' +
+      '<button class="tool gbanner" data-open="diag"><i class="badge">' + T('new') + '</i><span class="ti">' + ic('plug') + '</span><span class="tt"><b>' + T('diag_name') + '</b><span>' + T('diag_desc') + '</span></span></button>' +
+      '<button class="tool gbanner" data-open="tone"><span class="ti">' + ic('wave') + '</span><span class="tt"><b>' + T('tone_name') + '</b><span>' + T('tone_desc') + '</span></span></button></div>' +
       '<h2 class="sect">' + T('home_calc') + '</h2><div class="grid">' +
       Object.keys(CALCS).filter(function (k) { return !CALCS[k].hidden; }).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
       '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
@@ -1518,6 +1598,10 @@
     }
     var go_ = e.target.closest('[data-gopen]');
     if (go_ && curId === 'guide') { var gs = cur(), gi = +go_.dataset.gopen; gs.open = gs.open === gi ? -1 : gi; save(); var yy0 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy0); var el0 = $('.gstep.open'); if (el0 && el0.getBoundingClientRect().top < 60) el0.scrollIntoView({ block: 'start' }); return; }
+    var dg = e.target.closest('[data-dgo]');
+    if (dg && WIRE) { diagFromProj(dg.dataset.dgo, WIRE.p, WIRE.car); return; }
+    var pq = e.target.closest('[data-pq]');
+    if (pq && curId === 'proj' && curProj()) { quickSet(curProj(), pq.dataset.pq); save(); var yq = window.scrollY; viewCalc('proj'); window.scrollTo(0, yq); return; }
     var ub = e.target.closest('[data-uhelp],[data-urep]');
     if (ub) { uAct(ub); return; }
     var um = e.target.closest('[data-umore]');
@@ -1608,7 +1692,7 @@
     }
     var seg = t.parentNode.dataset.seg;
     if (seg && curId) {
-      cur()[seg] = t.dataset.v; if (curId === 'imp') cur().sel = -1; save();
+      cur()[seg] = t.dataset.v; if (curId === 'imp' || (curId === 'diag' && seg !== 'topic')) cur().sel = -1; save();
       var scroll = window.scrollY; viewCalc(curId); window.scrollTo(0, scroll);
     }
   });
@@ -1662,7 +1746,7 @@
     return true;
   }
   // ha egy régi index.html maradt fent, a később bevezetett modulokat magunk töltjük be
-  [['TCARS', 'cars.js'], ['TTPL', 'templates.js'], ['TWire', 'wiring.js'], ['TTone', 'tone.js']].forEach(function (m) {
+  [['TCARS', 'cars.js'], ['TTPL', 'templates.js'], ['TWire', 'wiring.js'], ['TTone', 'tone.js'], ['TDiag', 'diagrams.js']].forEach(function (m) {
     if (window[m[0]]) return;
     var sc = document.createElement('script'); sc.src = m[1] + '?v=' + APP_VERSION;
     sc.onload = function () { if (m[0] === 'TTone' && window.TTone) window.TTone.on(function (st) { TONE_ST = st; if (curId !== 'tone') return; $$('[data-tn]').forEach(function (b) { b.classList.toggle('on', !!st && b.dataset.tn === st.id); }); var f = $('#tnf'); if (f) f.textContent = toneLbl(st); }); };
