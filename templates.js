@@ -8,7 +8,7 @@
       rr: { on: '0' }, sub: { on: '0' }, amp2: { on: '0' }, damp: { level: 'basic' } } },
     { id: 'sub', ic: 'box', ov: {
       hu: { w: '18', rca: '0' }, fr: { type: 'comp', sens: '92', rms: '50', ohm: '4', src: 'hu' },
-      rr: { on: '0' }, sub: { on: '1', n: '1', coils: '2', ohm: '4', rms: '250', box: 'sealed', vb: '25', fb: '' },
+      rr: { on: '0' }, sub: { on: '1', n: '1', coils: '2', ohm: '4', rms: '250', sens: '86', box: 'sealed', vb: '25', fb: '' },
       amp2: { on: '1', r1: '', r2: '300', r4: '180', cls: 'd' }, damp: { level: 'basic' } } },
     { id: 'quad', ic: 'amp', ov: {
       hu: { w: '18', rca: '2' }, fr: { type: 'comp', sens: '90', rms: '75', ohm: '4', src: 'amp' },
@@ -18,7 +18,7 @@
       hu: { w: '20', rca: '3' }, fr: { type: 'comp', sens: '90', rms: '80', ohm: '4', src: 'amp' },
       rr: { on: '1', type: 'coax', sens: '90', rms: '60', ohm: '4', src: 'amp' },
       amp1: { ch: '4', r4: '80', r2: '120', cls: 'd' },
-      sub: { on: '1', n: '1', coils: '2', ohm: '2', rms: '500', box: 'vented', vb: '50', fb: '33' },
+      sub: { on: '1', n: '1', coils: '2', ohm: '2', rms: '500', sens: '87', box: 'vented', vb: '50', fb: '33' },
       amp2: { on: '1', r1: '600', r2: '400', r4: '250', cls: 'd' }, damp: { level: 'full' } } }
   ];
 

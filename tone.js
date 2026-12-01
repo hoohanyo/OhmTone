@@ -60,10 +60,11 @@
     o.start(); notify({ id: id || 'sine', f: f });
   }
   // rózsaszín zaj (teljes sáv vagy mély sáv) egy vagy két csatornán
-  function noise(pan, low, id) {
+  function noise(pan, low, id, hp) {
     stop(true); ensure();
     var s = noiseSrc(), node = s;
     if (low) { var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; lp.Q.value = 0.7; s.connect(lp); node = lp; live.push(lp); }
+    if (hp) { var hf = ctx.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = hp; hf.Q.value = 0.7; node.connect(hf); node = hf; live.push(hf); }
     node.connect(output(pan || 0)); s.start(); notify({ id: id || 'noise' });
   }
   // polaritásteszt: ugyanaz a mély zaj mindkét oldalon, a jobb oldal megfordítva, ha inv

@@ -197,7 +197,7 @@
   function projectEval(p, car) {
     var ck = [], set = [], parts = [], outW = 0, ampsW = 0;
     function add(lvl, k, a) { ck.push({ lvl: lvl, k: k, a: a || {} }); }
-    var sub = p.sub.on, need = 0, dsp = p.dsp || { on: false }, act = dsp.on && dsp.active && p.fr.type === 'comp', hp = {};
+    var spl = {}, sub = p.sub.on, need = 0, dsp = p.dsp || { on: false }, act = dsp.on && dsp.active && p.fr.type === 'comp', hp = {};
     // hangszórók (első, hátsó)
     ['fr', 'rr'].forEach(function (pos) {
       var sp = p[pos]; if (pos === 'rr' && !sp.on) return;
@@ -225,6 +225,8 @@
       else if (r.ratio && sp.src === 'amp' && r.ratio < 0.5) add('warn', 'pc_under', { pos: pos, w: Math.round(pw), r: sp.rms });
       else if (r.ratio) add('ok', 'pc_pow_ok', { pos: pos, w: Math.round(pw), r: sp.rms });
       hp[pos] = r.hpf;
+      // várható legnagyobb hangerő elöl: érzékenység + teljesítmény (a hangszóró RMS-éig) + 3 dB a két hangszóróra
+      if (front && sp.sens > 0 && pw > 0) spl.front = Math.round(sp.sens + 10 * Math.log10(sp.rms > 0 ? Math.min(pw, sp.rms) : pw) + 3);
       set.push({ k: front ? 'st_hpf_front' : 'st_hpf_rear', v: r.hpf, u: 'Hz' });
       if (sp.src === 'amp' && pw > 0) set.push({ k: front ? 'st_gain_front' : 'st_gain_rear', v: Math.sqrt(pw * sp.ohm), u: 'V AC' });
       if (sp.type === 'comp' && !(front && act)) set.push({ k: front ? 'st_tw_front' : 'st_tw_rear', v: '3–3,5', u: 'kHz' });
@@ -242,6 +244,10 @@
       else if (!best) add('err', 'pc_sub_noamp', {});
       else {
         subW = best.w; ampsW += subW / p.amp2.eff;
+        // mélyláda: érzékenység (ha nincs megadva, jellemző 86 dB) + teljesítmény + több hangszóró + az utastér mélyerősítése (~10 dB 40 Hz körül)
+        var sPw = p.sub.rms > 0 ? Math.min(subW, p.sub.rms * p.sub.n) : subW;
+        spl.sub = Math.round((p.sub.sens > 0 ? p.sub.sens : 86) + 10 * Math.log10(sPw) + 10 * Math.log10(p.sub.n) + 10);
+        spl.subAssumed = !(p.sub.sens > 0);
         parts.push({ k: 'pt_amp2', a: { n: p.amp2.name || '' } });
         add('info', 'pc_sub_wiring', { z: best.z, g: best.o.groups, k: best.o.inGroup, coil: best.o.coil || '', n: p.sub.n });
         var m = ampMatch({ ampRms: best.w, spkRms: p.sub.rms, n: p.sub.n });
@@ -301,7 +307,7 @@
     }
     var lv = { err: 0, warn: 1, todo: 2, info: 3, ok: 4 };
     ck.sort(function (a, b) { return lv[a.lvl] - lv[b.lvl]; });
-    return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk, dsp: dch, cost: cost };
+    return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk, dsp: dch, cost: cost, spl: spl };
   }
 
   /* ---------- IMPEDANCIA ---------- */
