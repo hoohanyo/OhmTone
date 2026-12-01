@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.2.3';
+  var APP_VERSION = '1.3';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -286,11 +286,13 @@
         if (open) {
           h += '<p class="intro" style="margin:10px 0">' + sec.d + '</p><div class="gchecks">' + sec.c.map(function (x, j) { var k = i + '-' + j; return '<label class="chk gchk"><input type="checkbox" data-gk="' + k + '"' + (s.done[k] ? ' checked' : '') + '> <span>' + x + '</span></label>'; }).join('') + '</div>';
           h += sec.tips.map(function (tp) { return '<div class="gtip ' + tp[0] + '"><span class="gk">' + ic(KIND_IC[tp[0]]) + T('k_' + tp[0]) + '</span><div>' + tp[1] + '</div></div>'; }).join('');
+          h += guideTips(i);
           if (sec.links.length) h += '<div class="hint mt">' + T('guide_tools') + '</div><div class="row mt">' + sec.links.map(function (l) { return l === 'garage' ? '<button class="btn sm" data-tab="garage">' + T('nav_garage') + ' →</button>' : '<button class="btn sm" data-open="' + l + '">' + T(l + '_name') + ' →</button>'; }).join('') + '</div>';
         }
         h += '</div>';
       });
       h += '<div class="row mt"><button class="btn sm" data-act="greset">' + T('guide_reset') + '</button></div>';
+      loadComm(false);
       return h;
     },
     out: function () {}
@@ -1056,15 +1058,15 @@
     if (!CFG.api || G.busy) return;
     if (!force && S.comm && Date.now() - S.comm.at < 5 * 60000) return;
     G.busy = true;
-    api('GET').then(function (d) { if (d && d.ok) { S.comm = { at: Date.now(), cars: d.cars }; save(); } })
+    api('GET').then(function (d) { if (d && d.ok) { S.comm = { at: Date.now(), cars: d.cars, texts: d.texts || [], tips: d.tips || [] }; save(); } })
       .catch(function () { G.msg = ['warn', T('c_offline')]; })
-      .then(function () { G.busy = false; if (tab === 'garage' && !curId) viewGarage(true); });
+      .then(function () { G.busy = false; if ((tab === 'garage' && !curId) || curId === 'guide') reRender(); });
   }
   function send(body, okMsg) {
     G.busy = true; viewGarage(true);
     api('POST', body).then(function (d) {
-      if (d && d.ok) { G.msg = ['ok', T(okMsg)]; S.comm = null; G.busy = false; loadComm(true); }
-      else { var ek = 'c_err_' + ((d && d.err) || 'x'); G.msg = ['err', T(ek in L.hu ? ek : 'c_err_x')]; }
+      if (d && d.ok) { G.msg = d.pending ? ['info', pendingTxt(d)] : ['ok', T(okMsg)]; S.comm = null; G.busy = false; loadComm(true); }
+      else G.msg = ['err', errTxt(d)];
     }).catch(function () { G.msg = ['err', T('c_offline')]; })
       .then(function () { G.busy = false; viewGarage(true); });
   }
@@ -1081,12 +1083,96 @@
     G.busy = true; viewGarage(true);
     shareCar(car).then(function (d) {
       if (!(d && d.ok)) throw d || {};
-      return api('POST', { action: 'addExp', carId: d.id, stars: ex.stars, tags: ex.tags, pos: ex.pos });
+      return api('POST', { action: 'addExp', carId: d.id, stars: ex.stars, tags: ex.tags, pos: ex.pos, text: ex.text || '', product: ex.product || '', lang: S.lang });
     }).then(function (d) {
-      if (d && d.ok) { G.msg = ['ok', T('c_own_exp_ok')]; S.comm = null; G.busy = false; loadComm(true); }
+      if (d && d.ok) { G.msg = d.pending ? ['info', pendingTxt(d)] : ['ok', T('c_own_exp_ok')]; S.comm = null; G.busy = false; loadComm(true); }
       else throw d || {};
     }).catch(function (d) { var ek = 'c_err_' + ((d && d.err) || 'x'); G.msg = ['err', d && d.err ? T(ek in L.hu ? ek : 'c_err_x') : T('c_offline')]; })
       .then(function () { G.busy = false; viewGarage(true); });
+  }
+
+  /* ===== KÖZÖSSÉGI SZÖVEGEK: vélemények (autónként) és tippek (kalauz-szakaszonként) ===== */
+  var UT = { form: null, text: '', product: '', more: {} }; // a kalauz tippűrlapja – csak a képernyőn él
+  var URL_RX = /(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:hu|com|de|at|ch|eu|net|org|shop|store|uk|io|info|ro|sk|pl|cz|it|fr|nl|be|es|ly|gl|me|tv|to))(?![a-z0-9-])(?:\/[^\s<]*)?/gi;
+  // a már escape-elt szövegben a webcímeket kattinthatóvá teszi (felhasználói tartalom: nofollow ugc)
+  function linkify(h) { return h.replace(URL_RX, function (m) { return '<a href="' + (/^https?:/i.test(m) ? m : 'https://' + m) + '" target="_blank" rel="nofollow ugc noopener">' + m + '</a>'; }); }
+  function shopUrl(p) { return S.lang === 'hu' ? 'https://www.arukereso.hu/CategorySearch.php?st=' + encodeURIComponent(p) : 'https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(p); }
+  function uSort(a) { return a.slice().sort(function (x, y) { return ((x.lang === S.lang ? 0 : 1) - (y.lang === S.lang ? 0 : 1)) || (y.helpful - x.helpful) || String(y.d).localeCompare(String(x.d)); }); }
+  function uItem(x, kind) {
+    var key = kind + ':' + x.id, voted = (S.voted || {})[key];
+    return '<div class="utxt"><div class="uh">' + (kind === 'exp' ? '<span class="stars">' + '★★★★★'.slice(0, x.stars) + '</span> · ' + T(x.pos === 'rear' ? 'pos_rear' : 'pos_front') + ' · ' : '') + esc(x.d || '') +
+      (x.lang !== S.lang ? ' · <span class="lbadge">' + esc(String(x.lang).toUpperCase()) + '</span>' : '') + '</div>' +
+      (x.text ? '<p>' + linkify(esc(x.text)) + '</p>' : '') +
+      (x.product ? '<div class="uprod"><span class="up">' + ic('spk') + '<b>' + esc(x.product) + '</b></span><a class="btn sm" href="' + esc(shopUrl(x.product)) + '" target="_blank" rel="nofollow noopener">' + T('u_where') + ' →</a></div>' : '') +
+      '<div class="row"><button class="btn sm' + (voted ? ' on' : '') + '" data-uhelp="' + key + '"' + (voted ? ' disabled' : '') + '>' + T('u_helpful') + (x.helpful ? ' · ' + x.helpful : '') + '</button><button class="btn sm" data-urep="' + key + '">' + T('u_report') + '</button></div></div>';
+  }
+  function uForm(kind) {
+    var o = kind === 'tip' ? UT : G.exp, n = String(o.text || '').length;
+    return '<div class="uform mt"><div class="fld"><label>' + T(kind === 'tip' ? 'u_tip_lbl' : 'u_exp_lbl') + '</label><div class="inp"><textarea data-ux="text" rows="4" maxlength="500" placeholder="' + T(kind === 'tip' ? 'u_tip_ph' : 'u_exp_ph') + '">' + esc(o.text || '') + '</textarea></div><small class="ucnt" id="ucnt">' + n + '/500</small></div>' +
+      '<div class="fld mt"><label>' + T('u_prod_lbl') + '</label><div class="inp"><input data-ux="product" maxlength="60" autocomplete="off" placeholder="' + T('u_prod_ph') + '" value="' + esc(o.product || '') + '"></div></div>' +
+      '<div class="hint">' + T('u_rules') + '</div>' +
+      (kind === 'tip' ? '<div class="row mt"><button class="btn ac" data-act="utsend">' + T('send') + '</button><button class="btn" data-act="utcancel">' + T('cancel') + '</button></div><div id="utmsg"></div>' : '') + '</div>';
+  }
+  // gyors ellenőrzés beküldés előtt (a végső szűrés a szerveren van)
+  function uCheck(text, req) {
+    var t = String(text || '').trim();
+    if (!t) return req ? 'm_short' : null;
+    if (t.length < 15) return 'm_short';
+    if (/[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(t)) return 'm_email';
+    return null;
+  }
+  function errTxt(d) { var ek = 'c_err_' + ((d && d.err) || 'x'); return T(ek in L.hu ? ek : 'c_err_x'); }
+  function pendingTxt(d) { return T('u_pending') + ((d.reasons || []).some(function (r) { return /^link/.test(r); }) ? ' ' + T('u_pending_link') : ''); }
+  function guideTips(i) {
+    if (!CFG.api) return '';
+    var all = uSort(((S.comm && S.comm.tips) || []).filter(function (t) { return t.s === i; })), more = UT.more['g' + i], shown = more ? all : all.slice(0, 3);
+    var h = '<div class="utips"><h4>' + T('u_tips_h') + (all.length ? ' <span class="tag">' + all.length + '</span>' : '') + '</h4>';
+    if (!S.comm) h += '<div class="hint">' + T(G.busy ? 'loading' : 'c_offline') + '</div>';
+    else if (!all.length) h += '<div class="hint">' + T('u_tips_none') + '</div>';
+    h += shown.map(function (x) { return uItem(x, 'tip'); }).join('');
+    if (all.length > 3 && !more) h += '<button class="btn sm mt" data-umore="g' + i + '">' + T('u_more', { n: all.length - 3 }) + '</button>';
+    h += UT.form === i ? uForm('tip') : '<div class="row mt"><button class="btn sm ac" data-utip="' + i + '">+ ' + T('u_tip_add') + '</button></div>';
+    return h + '</div>';
+  }
+  function carTexts(c) {
+    var all = uSort(((S.comm && S.comm.texts) || []).filter(function (x) { return x.carId === c.id; }));
+    if (!all.length) return '';
+    var more = UT.more['c' + c.id], shown = more ? all : all.slice(0, 3);
+    return '<div class="utips"><h4>' + T('u_exps_h') + ' <span class="tag">' + all.length + '</span></h4>' + shown.map(function (x) { return uItem(x, 'exp'); }).join('') +
+      (all.length > 3 && !more ? '<button class="btn sm mt" data-umore="c' + c.id + '">' + T('u_more', { n: all.length - 3 }) + '</button>' : '') + '</div>';
+  }
+  function reRender() { var y = window.scrollY; if (curId === 'guide') viewCalc('guide'); else if (tab === 'garage' && !curId) viewGarage(true); window.scrollTo(0, y); }
+  function uAct(b) {
+    var isHelp = !!b.dataset.uhelp, kv = (b.dataset.uhelp || b.dataset.urep).split(':'), kind = kv[0], id = kv[1];
+    if (!isHelp && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = T('report_sure'); b.classList.add('ac'); return; }
+    b.disabled = true;
+    api('POST', { action: isHelp ? 'helpful' : 'report', kind: kind, id: id }).then(function (d) {
+      if (d && d.ok) {
+        if (isHelp) {
+          S.voted = S.voted || {}; S.voted[kind + ':' + id] = 1;
+          ((S.comm && S.comm[kind === 'tip' ? 'tips' : 'texts']) || []).forEach(function (x) { if (x.id === id && d.helpful) x.helpful = d.helpful; });
+          save(); toast(T(d.already ? 'u_voted_already' : 'u_voted'), 'ok'); reRender();
+        } else { toast(T('c_reported'), 'ok'); S.comm = null; loadComm(true); }
+      } else { toast(errTxt(d), 'err'); b.disabled = false; }
+    }).catch(function () { toast(T('c_offline'), 'err'); b.disabled = false; });
+  }
+  function sendTip() {
+    var e = uCheck(UT.text, true), m = $('#utmsg');
+    if (e) { if (m) m.innerHTML = MSG('err', T('c_err_' + e)); return; }
+    var b = $('[data-act=utsend]'); if (b) b.disabled = true;
+    api('POST', { action: 'addTip', section: UT.form, text: UT.text, product: UT.product, lang: S.lang }).then(function (d) {
+      if (d && d.ok) {
+        UT.form = null; UT.text = ''; UT.product = '';
+        toast(d.pending ? pendingTxt(d) : T('u_tip_ok'), d.pending ? 'info' : 'ok');
+        S.comm = null; loadComm(true); reRender();
+      } else { if (m) m.innerHTML = MSG('err', errTxt(d)); if (b) b.disabled = false; }
+    }).catch(function () { if (m) m.innerHTML = MSG('err', T('c_offline')); if (b) b.disabled = false; });
+  }
+  function toast(msg, lvl) {
+    var el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.className = 'toast ' + (lvl || 'ok'); el.innerHTML = msg;
+    void el.offsetWidth; el.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 5000);
   }
 
   function viewGarage(keep) {
@@ -1172,11 +1258,11 @@
       list.forEach(function (c) {
         var tags = Object.keys(c.tags || {}).sort(function (a, b) { return c.tags[b] - c.tags[a]; }).slice(0, 4), open = G.copen === c.id;
         h += '<div class="car comm' + (open ? ' open' : '') + '"><button class="chead" data-copen="' + c.id + '" aria-expanded="' + open + '"><span class="ctt"><b>' + esc(carName(c)) + '</b>' +
-          '<small>' + T('sh_front') + ' ' + sizeTxt(c.front) + (c.fAlt ? ' (' + sizeTxt(c.fAlt) + ')' : '') + ' · ' + T('sh_rear') + ' ' + sizeTxt(c.rear) + (c.exps ? ' · <span class="stars">★</span> ' + fmt(c.stars, 1) : '') + '</small></span>' +
+          '<small>' + T('sh_front') + ' ' + sizeTxt(c.front) + (c.fAlt ? ' (' + sizeTxt(c.fAlt) + ')' : '') + ' · ' + T('sh_rear') + ' ' + sizeTxt(c.rear) + (c.exps ? ' · <span class="stars">★</span> ' + fmt(c.stars, 1) : '') + (function () { var n = ((S.comm && S.comm.texts) || []).filter(function (x) { return x.carId === c.id; }).length; return n ? ' · ' + T('u_n', { n: n }) : ''; })() + '</small></span>' +
           '<span class="tag">✓ ' + c.confirms + '</span><span class="gchev"></span></button>';
         if (open) h += '<div class="car-s">' + T('sh_front') + ': ' + posTxt(c, true) + '<br>' + T('sh_rear') + ': ' + posTxt(c, false) + '</div>' +
           (c.exps ? '<div class="car-s">' + stars(c.stars) + ' <span>' + T('n_exps', { n: c.exps }) + '</span></div>' : '') +
-          (tags.length ? '<div class="chips mt">' + tags.map(function (t) { return '<span class="chip sm">' + tagLbl(t) + ' · ' + c.tags[t] + '</span>'; }).join('') + '</div>' : '') +
+          (tags.length ? '<div class="chips mt">' + tags.map(function (t) { return '<span class="chip sm">' + tagLbl(t) + ' · ' + c.tags[t] + '</span>'; }).join('') + '</div>' : '') + carTexts(c) +
           '<div class="row mt"><button class="btn sm" data-gact="take" data-id="' + c.id + '">' + T('take') + '</button><button class="btn sm" data-gact="confirm" data-id="' + c.id + '">' + T('confirm') + '</button><button class="btn sm" data-gact="exp" data-id="' + c.id + '">' + T('experience') + '</button><button class="btn sm" data-gact="report" data-id="' + c.id + '">' + T('report') + '</button></div>' +
           (G.exp && !G.exp.own && G.exp.id === c.id ? expForm() : '');
         h += '</div>';
@@ -1206,6 +1292,7 @@
     return '<div class="exp mt"><div class="fld"><label>' + T('spk_pos') + '</label><div class="seg" data-gseg="pos"><button data-v="front"' + (e.pos === 'front' ? ' class="on"' : '') + '>' + T('pos_front') + '</button><button data-v="rear"' + (e.pos === 'rear' ? ' class="on"' : '') + '>' + T('pos_rear') + '</button></div></div>' +
       '<div class="fld mt"><label>' + T('rating') + '</label><div class="starpick">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-star="' + n + '" aria-label="' + n + '"' + (e.stars >= n ? ' class="on"' : '') + '>★</button>'; }).join('') + '</div></div>' +
       '<div class="fld mt"><label>' + T('what_happened') + '</label><div class="chips">' + TAGS.map(function (t) { return '<button class="chip' + (e.tags.indexOf(t) > -1 ? ' on' : '') + '" data-tag="' + t + '">' + tagLbl(t) + '</button>'; }).join('') + '</div></div>' +
+      uForm('exp') +
       '<div class="row mt"><button class="btn ac" data-gact="sendexp">' + T('send') + '</button><button class="btn" data-gact="cancelexp">' + T('cancel') + '</button></div></div>';
   }
   function saveCar() {
@@ -1262,9 +1349,10 @@
     else if (a === 'cancelexp') G.exp = null;
     else if (a === 'sendexp') {
       if (!G.exp.stars) { G.msg = ['err', T('e_stars')]; viewGarage(true); return; }
+      var ue = uCheck(G.exp.text, false); if (ue) { G.msg = ['err', T('c_err_' + ue)]; viewGarage(true); return; }
       var ex = G.exp; G.exp = null;
       if (ex.own) { sendOwnExp(ex); return; }
-      send({ action: 'addExp', carId: ex.id, stars: ex.stars, tags: ex.tags, pos: ex.pos }, 'c_exp_ok'); return;
+      send({ action: 'addExp', carId: ex.id, stars: ex.stars, tags: ex.tags, pos: ex.pos, text: ex.text || '', product: ex.product || '', lang: S.lang }, 'c_exp_ok'); return;
     }
     else if (a === 'reload') { S.comm = null; loadComm(true); }
     else if (a === 'fclear') { G.fMake = G.fModel = G.fYear = G.q = ''; }
@@ -1430,6 +1518,12 @@
     }
     var go_ = e.target.closest('[data-gopen]');
     if (go_ && curId === 'guide') { var gs = cur(), gi = +go_.dataset.gopen; gs.open = gs.open === gi ? -1 : gi; save(); var yy0 = window.scrollY; viewCalc('guide'); window.scrollTo(0, yy0); var el0 = $('.gstep.open'); if (el0 && el0.getBoundingClientRect().top < 60) el0.scrollIntoView({ block: 'start' }); return; }
+    var ub = e.target.closest('[data-uhelp],[data-urep]');
+    if (ub) { uAct(ub); return; }
+    var um = e.target.closest('[data-umore]');
+    if (um) { UT.more[um.dataset.umore] = 1; reRender(); return; }
+    var utp = e.target.closest('[data-utip]');
+    if (utp) { UT.form = +utp.dataset.utip; reRender(); var ta = $('[data-ux=text]'); if (ta) ta.focus(); return; }
     var tn = e.target.closest('[data-tn],[data-tnhold]');
     if (tn && curId === 'tone') { toneClick(tn); return; }
     var wz = e.target.closest('[data-wz]');
@@ -1463,6 +1557,8 @@
     if (t.dataset.act === 'wzmake') { var TP = window.TTPL, ov = t.dataset.rec ? TP.recommend(WZ.a).ov : TP.byId(t.dataset.tpl).ov; var bud = t.dataset.rec && WZ.a.budget && WZ.a.budget !== 'high' ? T('wz_bv_' + WZ.a.budget) : ''; WZ = null; projNew(null, ov, t.dataset.tpl); if (bud) { curProj().cost.budget = bud; curProj().cost.cur = T('cur'); } S.c.proj.open = -1; save(); viewCalc('proj'); return; }
     if (t.dataset.act === 'tplok') { delete curProj().tpl; save(); var yt = window.scrollY; viewCalc('proj'); window.scrollTo(0, yt); return; }
     if (t.dataset.act === 'shimport') { importShared(); return; }
+    if (t.dataset.act === 'utsend') { sendTip(); return; }
+    if (t.dataset.act === 'utcancel') { UT.form = null; UT.text = ''; UT.product = ''; reRender(); return; }
     if (t.dataset.act === 'pshare') {
       var url = shareURL(curProj()), pm = $('#pmsg'), show = function (ok) { pm.innerHTML = MSG(ok ? 'ok' : 'info', T(ok ? 'sh_copied' : 'sh_manual')) + '<input class="shurl" readonly value="' + esc(url) + '">'; };
       if (navigator.share) { navigator.share({ title: 'Tunify – ' + (curProj().name || T('pj_untitled')), url: url }).then(function () { show(true); }, function () { show(false); }); return; }
@@ -1520,6 +1616,7 @@
   document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.combo && G.edit) comboShow(e.target.dataset.combo, !e.target.value); });
   document.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.dataset.ux) { var uo = curId === 'guide' ? UT : G.exp; if (uo) uo[t.dataset.ux] = t.value; if (t.dataset.ux === 'text') { var uc = $('#ucnt'); if (uc) uc.textContent = t.value.length + '/500'; } return; }
     if (t.dataset.tnvol !== undefined && curId === 'tone') { cur().vol = t.value; save(); if (window.TTone) window.TTone.setVol(num(t.value)); var vv = $('#tnvolv'); if (vv) vv.textContent = Math.round(num(t.value) * 100) + '%'; return; }
     if (t.dataset.p && curId === 'proj' && curProj()) { pset(curProj(), t.dataset.p, t.value); if (t.dataset.p.indexOf('cost.') === 0 && !curProj().cost.cur) curProj().cost.cur = T('cur'); save(); projRefresh(); return; }
     if (t.dataset.g && G.edit) { G.edit[t.dataset.g] = t.value; if (SIZE_F.indexOf(t.dataset.g) > -1) G.edit._manual = true; if (t.dataset.combo) comboShow(t.dataset.combo);
