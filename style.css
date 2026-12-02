@@ -583,3 +583,4 @@ body.tropen{overflow:hidden}
 .trdots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:all .2s}.trdots i.on{width:20px;border-radius:4px;background:var(--ac)}
 .trbtns{display:flex;justify-content:space-between;gap:10px}.trbtns .btn{min-width:110px}
 .trlook{display:block;margin:10px auto 0;border:0;background:none;color:var(--mu);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+a.tool.manual{text-decoration:none;color:inherit;box-sizing:border-box}

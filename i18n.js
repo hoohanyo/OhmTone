@@ -2,6 +2,8 @@
 window.HI18N = {
 hu: {
   _loc: 'hu-HU', _name: 'Magyar',
+  man_name: "Használati útmutató (PDF)",
+  man_desc: "Minden funkció részletesen, képekkel – 17 oldal, nyomtatható",
   tr_skip: "Kihagyom",
   tr_next: "Tovább",
   tr_prev: "Vissza",
@@ -590,6 +592,8 @@ hu: {
 
 de: {
   _loc: 'de-DE', _name: 'Deutsch',
+  man_name: "Benutzerhandbuch (PDF)",
+  man_desc: "Alle Funktionen ausführlich, mit Bildern – 17 Seiten, druckbar",
   tr_skip: "Überspringen",
   tr_next: "Weiter",
   tr_prev: "Zurück",
@@ -1170,6 +1174,8 @@ de: {
 
 en: {
   _loc: 'en-GB', _name: 'English',
+  man_name: "User guide (PDF)",
+  man_desc: "Every feature in detail, with pictures – 17 pages, printable",
   tr_skip: "Skip",
   tr_next: "Next",
   tr_prev: "Back",

@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.6.2';
+  var APP_VERSION = '1.6.3';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -1848,9 +1848,14 @@
     mount(c.form(cur()));
     c.out(cur());
   }
+  // a nyelvnek megfelelő PDF-útmutató (a repó docs mappájában)
+  function manualHTML() {
+    var f = { hu: 'Tunify_utmutato_HU.pdf', de: 'Tunify_Handbuch_DE.pdf', en: 'Tunify_guide_EN.pdf' }[S.lang] || 'Tunify_guide_EN.pdf';
+    return '<a class="tool gbanner manual" href="docs/' + f + '" target="_blank" rel="noopener"><span class="ti">' + ic('book') + '</span><span class="tt"><b>' + T('man_name') + '</b><span>' + T('man_desc') + '</span></span></a>';
+  }
   function viewHelp() {
     curId = null; setHeader(T('help_title'), T('help_sub'), false);
-    mount('<div class="card"><dl class="gl">' + T('gloss').map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>');
+    mount(manualHTML() + '<div class="card"><dl class="gl">' + T('gloss').map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>');
   }
   function viewSettings() {
     curId = null; setHeader(T('set_title'), '', false);
@@ -1860,7 +1865,7 @@
       '<div class="row"><button class="btn ac" data-act="bksave">' + T('bk_save') + '</button><label class="btn" for="bkfile">' + T('bk_load') + '</label><input type="file" id="bkfile" accept=".json,application/json" hidden></div>' +
       (S.lastBackup ? '<div class="hint">' + T('bk_last', { d: new Date(S.lastBackup).toLocaleDateString(T('_loc')) }) + '</div>' : '<div class="hint">' + T('bk_never') + '</div>') +
       '<div id="bkmsg"></div></div>' +
-      '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0 0 10px">' + T('about_txt') + '</p><button class="btn" data-act="tour">' + T('set_tour') + '</button></div>' +
+      '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0 0 10px">' + T('about_txt') + '</p><button class="btn" data-act="tour">' + T('set_tour') + '</button></div>' + manualHTML() +
       '<div class="ver">Tunify ' + APP_VERSION + '<br>Powered by Claude</div>');
   }
   function go(t) {
