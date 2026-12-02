@@ -194,9 +194,59 @@
     return best[1] * best[0] / Math.max(z, best[0]);
   }
   // p: projekt (számokká alakítva), car: aktív autó vagy null → { checks:[{lvl,k,a}], set:[{k,v,u}], parts:[{k,a}], ... }
+  // józansági ellenőrzés: tipikus RMS-tartomány hangszóróméretenként (W)
+  var RMS_RANGE = { '87': [10, 50], '100': [10, 60], '130': [20, 90], '165': [30, 150], '200': [50, 250], '4x6': [15, 60], '5x7': [25, 120], '6x9': [35, 200] };
+  // p: a projectEval bemenete. Elírásokat és szélsőséges (pl. MAX/PEAK helyett beírt) értékeket keres.
+  // err = lehetetlen érték (amíg ilyen van, nem adunk beállítási értéket), warn = szokatlan, ellenőrizni kell.
+  function sanity(p) {
+    var o = [];
+    function bad(v, lo, hi) { return v < lo || v > hi; }
+    function E(a) { o.push({ lvl: 'err', k: 'sn_bad', a: a }); }
+    ['fr', 'rr'].forEach(function (pos) {
+      var sp = p[pos]; if (!sp || (pos === 'rr' && !sp.on)) return;
+      var rg = RMS_RANGE[sp.size];
+      if (bad(sp.rms, 0, 5000)) E({ pos: pos, fk: 'f_srms', v: sp.rms });
+      else if (rg && sp.rms > rg[1] * 1.2) o.push({ lvl: 'warn', k: 'sn_rms_hi', a: { pos: pos, v: sp.rms, hi: rg[1], size: sp.size } });
+      else if (rg && sp.rms > 0 && sp.rms < rg[0] * 0.5) o.push({ lvl: 'warn', k: 'sn_rms_lo', a: { pos: pos, v: sp.rms, lo: rg[0], size: sp.size } });
+      if (bad(sp.sens, 0, 130)) E({ pos: pos, fk: 'f_sens', v: sp.sens });
+      else if (sp.sens > 0 && (sp.sens < 80 || sp.sens > 98)) o.push({ lvl: 'warn', k: 'sn_sens', a: { pos: pos, v: sp.sens } });
+    });
+    if (bad(p.hu.w, 0, 500)) E({ sec: 'hu', fk: 'f_huw', v: p.hu.w });
+    else if (p.hu.w > 30) o.push({ lvl: 'warn', k: 'sn_hu_w', a: { v: p.hu.w } });
+    if (p.sub && p.sub.on) {
+      var n = p.sub.n || 1;
+      if (bad(p.sub.rms, 0, 20000)) E({ sec: 'sub', fk: 'f_spkrms', v: p.sub.rms });
+      else if (p.sub.rms > 3000) o.push({ lvl: 'warn', k: 'sn_sub_rms', a: { v: p.sub.rms } });
+      else if (p.sub.rms > 0 && p.sub.rms < 50) o.push({ lvl: 'warn', k: 'sn_sub_rms_lo', a: { v: p.sub.rms } });
+      if (bad(p.sub.sens, 0, 130)) E({ sec: 'sub', fk: 'f_sens', v: p.sub.sens });
+      else if (p.sub.sens > 0 && (p.sub.sens < 75 || p.sub.sens > 98)) o.push({ lvl: 'warn', k: 'sn_sens', a: { sec: 'sub', v: p.sub.sens } });
+      if (bad(p.sub.vb, 0, 2000)) E({ sec: 'sub', fk: 'f_vbnet', v: p.sub.vb });
+      else if (p.sub.vb > 0 && (p.sub.vb / n < 5 || p.sub.vb / n > 250)) o.push({ lvl: 'warn', k: 'sn_vb', a: { v: p.sub.vb, n: n } });
+      if (bad(p.sub.fb, 0, 500)) E({ sec: 'sub', fk: 'f_fb', v: p.sub.fb });
+      else if (p.sub.box === 'vented' && p.sub.fb > 0 && (p.sub.fb < 20 || p.sub.fb > 70)) o.push({ lvl: 'warn', k: 'sn_fb', a: { v: p.sub.fb } });
+    }
+    [['amp1', ['r4', 'r2'], 600], ['amp2', ['r1', 'r2', 'r4'], 6000]].forEach(function (q) {
+      var a = p[q[0]]; if (!a || (q[0] === 'amp2' && !a.on)) return;
+      q[1].forEach(function (k) {
+        var o2 = +k.slice(1);
+        if (bad(a[k], 0, 50000)) E({ sec: q[0], fk: 'pj_rms_at', o: o2, v: a[k] });
+        else if (a[k] > q[2]) o.push({ lvl: 'warn', k: q[0] === 'amp1' ? 'sn_amp1_hi' : 'sn_amp2_hi', a: { v: a[k], o: o2, hi: q[2] } });
+      });
+      // kisebb ohmon az erősítő többet ad – ha fordítva van, valószínűleg felcserélt mezők
+      if (a.r2 > 0 && a.r4 > 0 && a.r2 < a.r4) o.push({ lvl: 'warn', k: 'sn_amp_ohm', a: { sec: q[0] } });
+      if (a.r1 > 0 && a.r2 > 0 && a.r1 < a.r2) o.push({ lvl: 'warn', k: 'sn_amp_ohm', a: { sec: q[0] } });
+    });
+    if (bad(p.wire.len, 0, 50)) E({ sec: 'wire', fk: 'f_len', v: p.wire.len });
+    else if (p.wire.len > 10) o.push({ lvl: 'warn', k: 'sn_len', a: { v: p.wire.len } });
+    if (bad(p.wire.gnd, 0, 20)) E({ sec: 'wire', fk: 'f_gnd', v: p.wire.gnd });
+    else if (p.wire.gnd > 1.5) o.push({ lvl: 'warn', k: 'sn_gnd', a: { v: p.wire.gnd } });
+    return o;
+  }
   function projectEval(p, car) {
     var ck = [], set = [], parts = [], outW = 0, ampsW = 0;
     function add(lvl, k, a) { ck.push({ lvl: lvl, k: k, a: a || {} }); }
+    var san = sanity(p);
+    san.forEach(function (c) { ck.push(c); });
     var spl = {}, sub = p.sub.on, need = 0, dsp = p.dsp || { on: false }, act = dsp.on && dsp.active && p.fr.type === 'comp', hp = {};
     // hangszórók (első, hátsó)
     ['fr', 'rr'].forEach(function (pos) {
@@ -307,7 +357,10 @@
     }
     var lv = { err: 0, warn: 1, todo: 2, info: 3, ok: 4 };
     ck.sort(function (a, b) { return lv[a.lvl] - lv[b.lvl]; });
-    return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk, dsp: dch, cost: cost, spl: spl };
+    // piros (lehetetlen) érték esetén nem adunk beállítási értéket, mert azok hibás alapra épülnének
+    var blocked = san.some(function (c) { return c.lvl === 'err'; });
+    if (blocked) { set = []; dch = null; }
+    return { checks: ck, set: set, parts: parts, I: I, wire: wire, outW: outW + subW, damp: dk, dsp: dch, cost: cost, spl: blocked ? {} : spl, blocked: blocked };
   }
 
   /* ---------- IMPEDANCIA ---------- */
@@ -432,6 +485,6 @@
   var api = { sealed: sealed, sealedFromVb: sealedFromVb, sealedResp: sealedResp, ventedSuggest: ventedSuggest,
     ventedResp: ventedResp, vented: vented, findF3: findF3, port: port, boxDims: boxDims, impedance: impedance,
     ampMatch: ampMatch, powerWire: powerWire, crossover: crossover, nearestE12: nearestE12, timeAlign: timeAlign,
-    gain: gain, SPK: SPK, spkFit: spkFit, spkPower: spkPower, doorKit: doorKit, projectEval: projectEval, ampAt: ampAt, CABLES: CABLES, FUSES: FUSES, round: round };
+    gain: gain, SPK: SPK, spkFit: spkFit, spkPower: spkPower, doorKit: doorKit, projectEval: projectEval, sanity: sanity, ampAt: ampAt, CABLES: CABLES, FUSES: FUSES, round: round };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HCalc = api;
 })(this);

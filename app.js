@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.7.0';
+  var APP_VERSION = '1.7.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -58,7 +58,7 @@
     spk: { size: '165', pos: 'front', depth: '', ring: '', hole: '', stype: 'comp', sens: '', rms: '', src: 'hu', pw: '18', sub: '1' },
     guide: { done: {}, open: 0 },
     proj: { cur: null, open: 0 },
-    tone: { vol: '0.25' },
+    tone: { vol: '0.25', tw: '' },
     eq: { tab: 'taste', bands: '10', bass: '0', warm: '0', vocal: '0', soft: '0', air: '0', fx: '', ownf: '', per: '9', step: '1', saved: [], hid: '', msaved: '', cal: '105', meas: null, mdate: '' },
     diag: { topic: 'coil', n: '1', coils: '2', ohm: '4', min: '2', sel: -1, ch: '4', to: 'loc', hch: '2', kind: 'big3' },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
@@ -349,6 +349,14 @@
     if (c.k === 'pc_sub_wiring') { a.how = impDesc({ groups: a.g, inGroup: a.k, coil: c.a.coil }, a.n); a.z = fmt(a.z, 2); a.coil = c.a.coil && a.n > 1 ? ' (' + a.coil + ')' : ''; }
     if (a.alt !== undefined) a.alt = c.a.alt ? ' (' + T('with_adapter') + ': ' + sizeTxt(c.a.alt) + ')' : '';
     if (c.k.indexOf('pc_cost') === 0) ['t', 'b', 'd', 'r'].forEach(function (k) { if (a[k] !== undefined) a[k] = money(a[k]); });
+    if (c.k.indexOf('sn_') === 0) {
+      // józansági ellenőrzés: melyik mező, milyen méret
+      if (a.sec) a.sec = T('pc_i_' + c.a.sec);
+      if (a.fk) a.what = (a.sec || a.pos || '') + ' – ' + T(c.a.fk, { o: c.a.o });
+      if (a.size) a.size = sizeTxt(c.a.size);
+      if (a.v !== undefined) a.v = fmt(c.a.v, c.a.v % 1 ? 1 : 0);
+      if (!a.pos && a.sec) a.pos = a.sec;
+    }
     return T(c.k, a);
   }
   function partText(x) {
@@ -380,6 +388,7 @@
       (r.spl && r.spl.front ? KV(T('ps_spl_f'), '≈ ' + r.spl.front, 'dB') : '') + (r.spl && r.spl.sub ? KV(T('ps_spl_s') + (r.spl.subAssumed ? '*' : ''), '≈ ' + r.spl.sub, 'dB') : '') +
       (r.cost ? KV(T('ps_cost'), fmt(r.cost.total, 0), CUR) + (r.cost.budget ? KV(T(r.cost.total > r.cost.budget ? 'ps_over' : 'ps_left'), fmt(Math.abs(r.cost.budget - r.cost.total), 0), CUR) : '') : '') + '</div>';
     if (r.spl && (r.spl.front || r.spl.sub)) { var sv = Math.max(r.spl.front || 0, r.spl.sub || 0); h += '<div class="hint">' + T('ps_spl_c' + (sv < 95 ? 1 : sv < 105 ? 2 : sv < 115 ? 3 : sv < 125 ? 4 : 5)) + ' ' + T('ps_spl_tip') + (r.spl.subAssumed ? ' ' + T('ps_spl_ass') : '') + '</div>'; }
+    if (r.blocked) h += MSG('err', T('sn_blocked'));
     h += '<h4>' + T('ps_checks') + '</h4>' + (r.checks.length ? r.checks.map(function (c) { return '<div class="pchk ' + c.lvl + '">' + ic(LV_IC[c.lvl]) + '<span>' + ckText(c) + '</span></div>'; }).join('') : MSG('info', T('ps_nochecks')));
     if (r.set.length) h += '<h4>' + T('ps_settings') + '</h4><table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
     if (r.dsp) h += '<h4>' + T('ps_dsp') + '</h4><table class="t"><tr><th>' + T('dsp_ch') + '</th><th>' + T('dsp_spk') + '</th><th class="n">' + T('dsp_filter') + '</th></tr>' + r.dsp.map(function (c) { return '<tr><td><b>' + c.n + '</b></td><td>' + dspRole(c) + '</td><td class="n">' + dspFilt(c) + '</td></tr>'; }).join('') + '</table><div class="hint">' + T('pj_dsp_hint') + '</div>';
@@ -740,8 +749,12 @@
     form: function (s) {
       var TT = window.TTone;
       if (!TT || !TT.supported) return info(T('tn_nosupport'));
-      var b = function (id, label, sub) { return '<button class="tbtn' + (TONE_ST && TONE_ST.id === id ? ' on' : '') + '" data-tn="' + id + '"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; };
+      // mély tesztjelek: szűrő nélküli magassugárzót tönkretehetnek, ezért előbb rákérdezünk
+      var lock = s.tw !== 'no', LOW = { pol_a: 1, pol_b: 1, sweep: 1, f30: 1, f40: 1, f50: 1, f63: 1, f80: 1, f100: 1 };
+      var b = function (id, label, sub) { var lk = lock && LOW[id]; return '<button class="tbtn' + (TONE_ST && TONE_ST.id === id ? ' on' : '') + (lk ? ' lock' : '') + '" data-tn="' + id + '"' + (lk ? ' disabled' : '') + '><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; };
       var h = '<p class="intro">' + T('tn_intro') + '</p>';
+      h += '<div class="card"><h3>' + T('tn_tw_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('tn_tw_q') + '</p>' + SEG('tw', [['no', T('tn_tw_no')], ['yes', T('tn_tw_yes')], ['unk', T('tn_tw_unk')]]) +
+        (s.tw === 'no' ? '' : MSG(s.tw ? 'err' : 'warn', T(s.tw ? 'tn_tw_lock' : 'tn_tw_ask'))) + '</div>';
       h += '<div class="card tnpanel">' + MSG('warn', T('tn_safe')) +
         '<div class="fld mt"><label>' + T('tn_vol') + ' · <b id="tnvolv">' + Math.round(num(s.vol) * 100) + '%</b></label><input type="range" class="range" min="0.02" max="1" step="0.01" data-tnvol value="' + esc(s.vol) + '"></div>' +
         '<div class="lcd tnlcd"><div class="l1"><span>' + T('tn_now') + '</span><span>TEST</span></div><div class="l2" id="tnf">' + toneLbl(TONE_ST) + '</div></div>' +
@@ -762,7 +775,7 @@
   }
   function toneClick(b) {
     var TT = window.TTone, id = b.dataset.tn;
-    if (!TT) return;
+    if (!TT || b.disabled) return;
     if (b.dataset.tnhold) { TT.setVol(num(cur().vol)); TT.sine(+b.dataset.tnhold, 0, 'hold'); return; }
     var running = TONE_ST && TONE_ST.id;
     if (id === 'stop' || running === id) { var f = running === 'sweep' ? TT.freq() : null; TT.stop(); if (f) toneFound(f); return; }
@@ -1324,10 +1337,11 @@
     if (!p) h += MSG('info', T('sh_proj_none'));
     else {
       var car = projCar(p), r = projEval(p, car);
+      if (r.blocked) h += MSG('err', T('sn_blocked'));
       h += '<p class="hint" style="margin-top:0">' + esc(p.name || T('pj_untitled')) + (car ? ' · ' + esc(carName(car)) : '') + '</p>';
       if (r.set.length) h += '<table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
       if (r.dsp) h += '<h4>' + T('ps_dsp') + '</h4><table class="t">' + r.dsp.map(function (c) { return '<tr><td><b>' + c.n + '</b></td><td>' + dspRole(c) + '</td><td class="n">' + dspFilt(c) + '</td></tr>'; }).join('') + '</table>';
-      if (!r.set.length && !r.dsp) h += MSG('info', T('sh_proj_empty'));
+      if (!r.set.length && !r.dsp && !r.blocked) h += MSG('info', T('sh_proj_empty'));
     }
     h += '<div class="row mt noprint"><button class="btn sm" data-open="proj">' + T('pj_name_h') + ' →</button></div></div>';
     return h;
@@ -1394,7 +1408,9 @@
     out: function (s) {
       var r = C.gain({ watt: num(s.watt), ohm: num(s.ohm) });
       if (r.err) { $('#out').innerHTML = info(T('gain_enter')); return; }
-      $('#out').innerHTML = '<div class="card"><h3>' + T('gain_h') + '</h3><div class="res">' + KV(T('r_full'), fmt(r.v, 1), 'V AC', true) + KV(T('r_80'), fmt(r.v80, 1), 'V AC') + '</div>' +
+      // ha a csúcsteljesítményt írták be RMS helyett, a gain túl magasra kerülne
+      var gw = num(s.watt) > 3000 ? MSG('warn', T('sn_gain_hi', { v: fmt(num(s.watt), 0) })) : '';
+      $('#out').innerHTML = gw + '<div class="card"><h3>' + T('gain_h') + '</h3><div class="res">' + KV(T('r_full'), fmt(r.v, 1), 'V AC', true) + KV(T('r_80'), fmt(r.v80, 1), 'V AC') + '</div>' +
         '<ol class="steps mt">' + T('gain_steps').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
     }
   };
