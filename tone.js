@@ -1,4 +1,4 @@
-/* Tunify – tesztjel-generátor (Web Audio). Felület nélkül: az app.js hívja.
+/* OhmTone – tesztjel-generátor (Web Audio). Felület nélkül: az app.js hívja.
    Minden hang finoman indul és áll le (nincs kattanás), a hangerő felső korláttal. */
 (function (root) {
   var AC = root.AudioContext || root.webkitAudioContext;

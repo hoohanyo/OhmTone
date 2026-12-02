@@ -1,6 +1,6 @@
 {
-  "name": "Tunify",
-  "short_name": "Tunify",
+  "name": "OhmTone",
+  "short_name": "OhmTone",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

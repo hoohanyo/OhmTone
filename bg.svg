@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="1688" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="g" cx="72%" cy="30%" r="70%"><stop offset="0" stop-color="#ff7a00" stop-opacity=".30"/><stop offset=".55" stop-color="#ff5a00" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2" cx="15%" cy="88%" r="50%"><stop offset="0" stop-color="#ff7a00" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cone" cx="42%" cy="38%" r="65%"><stop offset="0" stop-color="#4b4f57"/><stop offset=".55" stop-color="#1c1e23"/><stop offset="1" stop-color="#0a0b0d"/></radialGradient>
+    <radialGradient id="cap" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#5a5e66"/><stop offset=".6" stop-color="#202227"/><stop offset="1" stop-color="#0c0d0f"/></radialGradient>
+    <radialGradient id="mid" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#6a6e75"/><stop offset=".55" stop-color="#2a2c31"/><stop offset="1" stop-color="#0d0e10"/></radialGradient>
+    <filter id="b3" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="b10" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
+    <pattern id="cf" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#0c0d10"/><rect width="4" height="4" fill="#121418"/><rect x="4" y="4" width="4" height="4" fill="#121418"/></pattern>
+  </defs>
+  <rect width="390" height="844" fill="url(#cf)"/>
+  <rect width="390" height="844" fill="url(#g)"/>
+  <rect width="390" height="844" fill="url(#g2)"/>
+  <!-- ajtópanel hangulatfény -->
+  <path d="M-10 150 C 60 140, 130 148, 190 176" stroke="#ff8a1a" stroke-width="2.4" fill="none" opacity=".7"/>
+  <path d="M-10 150 C 60 140, 130 148, 190 176" stroke="#ff8a1a" stroke-width="8" fill="none" opacity=".3" filter="url(#b3)"/>
+  <path d="M-10 640 C 80 630, 160 640, 240 668" stroke="#ff8a1a" stroke-width="2" fill="none" opacity=".5"/>
+  <!-- mélysugárzó -->
+  <g transform="translate(300 250)">
+    <circle r="170" fill="#ff6a00" opacity=".20" filter="url(#b10)"/>
+    <circle r="152" fill="#111215" stroke="#2e3138" stroke-width="3"/>
+    <circle r="142" fill="none" stroke="#ff8a1a" stroke-width="2" opacity=".9"/>
+    <circle r="134" fill="#0d0e10"/>
+    <circle r="124" fill="#24262c"/>
+    <circle r="110" fill="url(#cone)"/>
+    <circle r="80" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2"/>
+    <circle r="46" fill="url(#cap)"/>
+    <path d="M-30 -24 A 40 40 0 0 1 10 -40" stroke="#fff" stroke-opacity=".22" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>
+  <!-- komponens hangszóró + magassugárzó -->
+  <g transform="translate(70 720)"><circle r="70" fill="#ff6a00" opacity=".16" filter="url(#b10)"/><circle r="62" fill="#101114" stroke="#ff8a1a" stroke-width="2"/><circle r="50" fill="url(#mid)"/><circle r="17" fill="#3b3e44"/></g>
+  <g transform="translate(170 780)"><circle r="28" fill="#0f1012" stroke="#ff8a1a" stroke-width="2"/><circle r="18" fill="#2e3136"/></g>
+  <!-- fényhullámok -->
+  <path d="M-20 430 C 40 380, 90 480, 150 420 S 260 360, 330 430 S 400 460, 420 410" stroke="#ff7a00" stroke-width="7" fill="none" opacity=".5" filter="url(#b3)"/>
+  <path d="M-20 430 C 40 380, 90 480, 150 420 S 260 360, 330 430 S 400 460, 420 410" stroke="#ffb347" stroke-width="1.8" fill="none"/>
+  <path d="M-20 448 C 50 410, 100 490, 160 436 S 250 390, 320 448 S 400 470, 420 430" stroke="#ff9a2e" stroke-width="1.1" fill="none" opacity=".75"/>
+  <path d="M-20 412 C 30 360, 110 460, 170 402 S 270 340, 340 412" stroke="#ffd08a" stroke-width=".8" fill="none" opacity=".55"/>
+</svg>

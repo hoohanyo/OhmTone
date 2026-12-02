@@ -1,4 +1,4 @@
-/* Tunify – mérés a telefon mikrofonjával: harmadoktávos spektrum (RTA) és becsült hangnyomás dB(A)-ban.
+/* OhmTone – mérés a telefon mikrofonjával: harmadoktávos spektrum (RTA) és becsült hangnyomás dB(A)-ban.
    Felület nélkül, az app.js hívja. A telefon mikrofonja nem mérőeszköz: az abszolút érték becslés (kalibrálható),
    az összehasonlításra (előtte/utána, sávok egymáshoz) viszont jól használható. */
 (function (root) {

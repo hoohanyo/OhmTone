@@ -1,4 +1,4 @@
-/* Tunify – bekötési rajz (SVG) a projekt adataiból. Felület nélkül: az app.js hívja.
+/* OhmTone – bekötési rajz (SVG) a projekt adataiból. Felület nélkül: az app.js hívja.
    build(m, L) → { svg, wires }  ·  m: { loc, amp1, amp2, dist, fr:{src,comp}, rr:{src,comp}|null, sub:{n}|null }
    L(kulcs) adja a feliratokat. Minden vezeték koppintható: data-w = index a wires tömbben,
    a magyarázó szöveget az app.js írja ki a wires[i].k kulcs alapján. */

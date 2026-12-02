@@ -1,4 +1,4 @@
-/* Tunify – „Lépésről lépésre” kalauz tartalma három nyelven.
+/* OhmTone – „Lépésről lépésre” kalauz tartalma három nyelven.
    Szakaszonként: t = cím, d = bevezető, c = pipálható teendők, tips = [fajta, szöveg] (tip | trick | idea | warn), links = kalkulátorok / fülek. */
 window.TGUIDE = {
 hu: [

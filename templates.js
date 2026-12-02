@@ -1,4 +1,4 @@
-/* Tunify – mintarendszerek és indító kérdőív (tiszta adat + döntési logika, felület nélkül).
+/* OhmTone – mintarendszerek és indító kérdőív (tiszta adat + döntési logika, felület nélkül).
    A minták a projekt alapértékeire (PDEF) írt mezők, szövegként – ugyanúgy, ahogy a felület tárolja.
    Az értékek jellemző, középkategóriás alkatrészadatok; a felhasználó átírja a sajátjaira. */
 (function (root) {

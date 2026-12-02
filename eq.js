@@ -1,4 +1,4 @@
-/* Tunify – hangolási segéd (EQ): ízlésmodell, profilok, panaszok, mérés → javaslat. Felület nélkül, az app.js hívja.
+/* OhmTone – hangolási segéd (EQ): ízlésmodell, profilok, panaszok, mérés → javaslat. Felület nélkül, az app.js hívja.
    A görbéket dB-ben, logaritmikus frekvenciatengelyen számoljuk: polc (shelf) és harang (bell) szűrők összegeként. */
 (function (root) {
   var BANDS = {

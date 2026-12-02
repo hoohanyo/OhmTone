@@ -1,4 +1,4 @@
-/* Tunify – beépített induló autólista (gyári hangszóróméretek).
+/* OhmTone – beépített induló autólista (gyári hangszóróméretek).
    Forrás: adaptergyűrű- és járműspecifikus hangszórókészletek gyártói/kereskedői listái, gyári kézikönyv, szakfórumok
    (gyűjtve 2026-11-30). ELLENŐRIZETLEN: a közösségi adatbázis mindig előnyt élvez, és az app kéri, hogy vásárlás előtt mérj.
    Mezők: mk márka, md modell (az app MODELS listájának neveivel), y [tól, ig], f első, r hátsó (null = nincs adat),

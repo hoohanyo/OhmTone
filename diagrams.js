@@ -1,4 +1,4 @@
-/* Tunify – részletes bekötési rajzok (SVG), felület nélkül. Az app.js hívja, a feliratokat L(kulcs) adja.
+/* OhmTone – részletes bekötési rajzok (SVG), felület nélkül. Az app.js hívja, a feliratokat L(kulcs) adja.
    coil(o, L)   – mélysugárzó-tekercsek: o = { n, coils, how: 'ser'|'par'|'', groups, inGroup }
    bridge(o, L) – erősítő hidalása: o = { ch: 2|4 }
    xo(o, L)     – passzív váltó (komponens szett)
