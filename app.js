@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.5.1';
+  var APP_VERSION = '1.6.1';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -37,6 +37,7 @@
     wand: '<path d="M4 20L15 9"/><path d="M14 4v3M19 9h-3M17.5 5.5l-2 2M18 2.5v1M21.5 6h-1"/>',
     plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0z"/><path d="M12 18v4"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    sheet: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
     eq: '<path d="M6 4v16M12 4v16M18 4v16"/><rect x="4" y="13" width="4" height="3" rx="1"/><rect x="10" y="7" width="4" height="3" rx="1"/><rect x="16" y="10" width="4" height="3" rx="1"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (P[n] || '') + '</svg>'; }
@@ -380,7 +381,7 @@
     if (r.spl && (r.spl.front || r.spl.sub)) { var sv = Math.max(r.spl.front || 0, r.spl.sub || 0); h += '<div class="hint">' + T('ps_spl_c' + (sv < 95 ? 1 : sv < 105 ? 2 : sv < 115 ? 3 : sv < 125 ? 4 : 5)) + ' ' + T('ps_spl_tip') + (r.spl.subAssumed ? ' ' + T('ps_spl_ass') : '') + '</div>'; }
     h += '<h4>' + T('ps_checks') + '</h4>' + (r.checks.length ? r.checks.map(function (c) { return '<div class="pchk ' + c.lvl + '">' + ic(LV_IC[c.lvl]) + '<span>' + ckText(c) + '</span></div>'; }).join('') : MSG('info', T('ps_nochecks')));
     if (r.set.length) h += '<h4>' + T('ps_settings') + '</h4><table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
-    if (r.dsp) h += '<h4>' + T('ps_dsp') + '</h4><table class="t"><tr><th>' + T('dsp_ch') + '</th><th>' + T('dsp_spk') + '</th><th class="n">' + T('dsp_filter') + '</th></tr>' + r.dsp.map(function (c) { return '<tr><td><b>' + c.n + '</b></td><td>' + dspRole(c) + '</td><td class="n">' + dspFilt(c) + '</td></tr>'; }).join('') + '</table><div class="hint">' + T('dsp_hint') + '</div>';
+    if (r.dsp) h += '<h4>' + T('ps_dsp') + '</h4><table class="t"><tr><th>' + T('dsp_ch') + '</th><th>' + T('dsp_spk') + '</th><th class="n">' + T('dsp_filter') + '</th></tr>' + r.dsp.map(function (c) { return '<tr><td><b>' + c.n + '</b></td><td>' + dspRole(c) + '</td><td class="n">' + dspFilt(c) + '</td></tr>'; }).join('') + '</table><div class="hint">' + T('pj_dsp_hint') + '</div>';
     if (r.parts.length) h += '<h4>' + T('ps_parts') + '</h4><ul class="plist">' + r.parts.map(function (x) { return '<li>' + esc(partText(x)) + '</li>'; }).join('') + '</ul>';
     if (!ro) h += '<div class="row mt"><button class="btn ac" data-act="pprint">' + T('ps_print') + '</button><button class="btn" data-act="pcopy">' + T('ps_copy') + '</button><button class="btn" data-act="pshare"><span class="bi">' + ic('share') + '</span>' + T('sh_link') + '</button></div><div id="pmsg"></div>';
     return { html: h, cnt: cnt, r: r };
@@ -623,7 +624,7 @@
       p.carId = ex.id;
     }
     S.projects = S.projects || []; S.projects.push(p); S.c.proj.cur = p.id; S.c.proj.open = -1; SHARED = null; save();
-    history.replaceState({ calc: 'proj' }, ''); viewCalc('proj');
+    if (CST.length) CST[CST.length - 1] = 'proj'; else CST.push('proj'); PDIRECT = false; viewCalc('proj'); syncNav();
   }
 
 
@@ -1200,6 +1201,105 @@
     }
   };
 
+  /* ===== DSP-késleltetés: felülnézeti rajz + hallgatási teszt ===== */
+  // hangszórók helye a felülnézeti rajzon (balkormányos autó, a vezető feje a bal első ülésen)
+  var TA_POS = [[48, 172], [60, 118], [252, 172], [240, 118], [48, 300], [252, 300], [150, 392]];
+  var TA_HEAD = [112, 205];
+  function taSVG(names, r) {
+    var h = '<svg class="tasvg" viewBox="0 0 300 430">' +
+      '<rect class="tacar" x="30" y="40" width="240" height="380" rx="70"/><path class="taglass" d="M62 128 Q150 92 238 128 L230 150 Q150 122 70 150Z"/>' +
+      '<rect class="taseat" x="82" y="180" width="60" height="64" rx="12"/><rect class="taseat" x="158" y="180" width="60" height="64" rx="12"/><rect class="taseat" x="70" y="282" width="160" height="60" rx="14"/>' +
+      '<text class="tafront" x="150" y="30">▲ ' + T('ta_front') + '</text>';
+    (r && !r.err ? r.list : []).forEach(function (x) {
+      var i = names.indexOf(x.name), p = TA_POS[i]; if (!p) return;
+      var mx = (p[0] + TA_HEAD[0]) / 2, my = (p[1] + TA_HEAD[1]) / 2;
+      h += '<line class="taln' + (x.ms ? '' : ' far') + '" x1="' + TA_HEAD[0] + '" y1="' + TA_HEAD[1] + '" x2="' + p[0] + '" y2="' + p[1] + '"/>' +
+        '<text class="tacm" x="' + mx + '" y="' + (my - 3) + '">' + fmt(x.cm, 0) + ' cm</text>' +
+        '<circle class="taspk" cx="' + p[0] + '" cy="' + p[1] + '" r="9"/><text class="tams" x="' + p[0] + '" y="' + (p[1] + (i === 6 ? 24 : i % 2 && i < 4 ? -14 : 24)) + '">' + (x.ms ? fmt(x.ms, 2) + ' ms' : '0 ms') + '</text>';
+    });
+    return h + '<circle class="tahead" cx="' + TA_HEAD[0] + '" cy="' + TA_HEAD[1] + '" r="12"/><text class="tahl" x="' + TA_HEAD[0] + '" y="' + (TA_HEAD[1] + 4) + '">' + T('ta_you') + '</text></svg>';
+  }
+  function taEval(s) {
+    var names = T('dsp_rows');
+    return C.timeAlign({ list: s.d.map(function (v, i) { return { name: names[i], cm: num(v) }; }), fsr: num(s.fsr) });
+  }
+  function taTest() {
+    var on = TONE_ST && TONE_ST.id === 'tamono';
+    return '<div class="card"><h3>' + T('ta_test_h') + '</h3><p class="intro" style="margin:0 0 10px">' + T('ta_test_txt') + '</p>' +
+      '<div class="tgrid one"><button class="tbtn' + (on ? ' on' : '') + '" data-tam="1"><b>' + T('ta_mono') + '</b><small>' + T('ta_mono_sub') + '</small></button></div>' +
+      '<ol class="eqsteps mt">' + T('ta_tune').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+      '<div class="row mt"><button class="btn sm" data-open="tone">' + T('ta_pol') + ' →</button><button class="btn sm" data-open="sheet">' + T('sheet_name') + ' →</button></div></div>';
+  }
+
+  /* ===== BEÁLLÍTÁSI LAP: minden beállítás egy helyen ===== */
+  function eqCalc(s) {
+    var E = window.TEQ; if (!E) return null;
+    var own = eqOwn(s), fr = eqFreqs(s), tv = eqTaste(s), fx = eqFx(s);
+    var fn = s.meas && s.meas.length === E.THIRD.length ? E.fromMeasure(s.meas, tv, fx).fn : E.target(tv, fx);
+    var b = E.toBands(fn, fr, 3, own ? num(s.step) || 1 : 0.5), per = own ? Math.max(1, Math.round(num(s.per)) || 9) : fr.length;
+    var match = EQP.filter(function (k) { return E.TASTE.every(function (q) { return E.PRESETS[k][q] === tv[q]; }); })[0];
+    var lbl = (match ? T('eqp_' + match) : T('sh_own')) + (Object.keys(fx).length ? ' + ' + T('sh_fx', { n: Object.keys(fx).length }) : '') + (s.meas ? ' + ' + T('sh_meas') : '');
+    return { b: b, per: per, pages: Math.ceil(fr.length / per), lbl: lbl, three: !own && s.bands === '3' };
+  }
+  function eqName(q, i, f) { return q.three ? [T('eq_b_bass'), T('eq_b_mid'), T('eq_b_treb')][i] : fLbl(f) + ' Hz'; }
+  function sheetHTML() {
+    var h = '', q = eqCalc(S.c.eq), ta = taEval(S.c.dsp), p = curProj();
+    // hangszín
+    h += '<div class="card"><h3>' + T('sh_eq') + '</h3><p class="hint" style="margin-top:0">' + esc(q ? q.lbl : '') + ' · ' + T('sh_loud') + '</p>';
+    if (q) for (var pg = 0; pg < q.pages; pg++) {
+      if (q.pages > 1) h += '<div class="eqpg">' + T('eq_page', { n: pg + 1, m: q.pages }) + '</div>';
+      h += '<div class="shgrid">' + q.b.f.slice(pg * q.per, (pg + 1) * q.per).map(function (f, j) { var i = pg * q.per + j, d = q.b.db[i]; return '<div class="' + (d > 0 ? 'up' : d < 0 ? 'dn' : '') + '"><small>' + eqName(q, i, f) + '</small><b>' + (d > 0 ? '+' : '') + fmt(d, 1) + '</b></div>'; }).join('') + '</div>';
+    }
+    h += '<div class="row mt noprint"><button class="btn sm" data-open="eq">' + T('eq_name') + ' →</button></div></div>';
+    // időkorrekció
+    h += '<div class="card"><h3>' + T('sh_ta') + '</h3>';
+    if (ta.err) h += MSG('info', T('sh_ta_none'));
+    else h += '<table class="t"><tr><th>' + T('th_spk') + '</th><th class="n">ms</th><th class="n">cm</th></tr>' + ta.list.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="n"><b>' + fmt(x.ms, 2) + '</b></td><td class="n">' + fmt(x.dcm, 0) + '</td></tr>'; }).join('') + '</table><div class="hint">' + T('sh_ta_note') + '</div>';
+    h += '<div class="row mt noprint"><button class="btn sm" data-open="dsp">' + T('dsp_name') + ' →</button></div></div>';
+    // projekt
+    h += '<div class="card"><h3>' + T('sh_proj') + '</h3>';
+    if (!p) h += MSG('info', T('sh_proj_none'));
+    else {
+      var car = projCar(p), r = projEval(p, car);
+      h += '<p class="hint" style="margin-top:0">' + esc(p.name || T('pj_untitled')) + (car ? ' · ' + esc(carName(car)) : '') + '</p>';
+      if (r.set.length) h += '<table class="t">' + r.set.map(function (x) { return '<tr><td>' + T(x.k) + '</td><td class="n"><b>' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : String(x.v).replace(',', dec())) + '</b> ' + x.u + '</td></tr>'; }).join('') + '</table>';
+      if (r.dsp) h += '<h4>' + T('ps_dsp') + '</h4><table class="t">' + r.dsp.map(function (c) { return '<tr><td><b>' + c.n + '</b></td><td>' + dspRole(c) + '</td><td class="n">' + dspFilt(c) + '</td></tr>'; }).join('') + '</table>';
+      if (!r.set.length && !r.dsp) h += MSG('info', T('sh_proj_empty'));
+    }
+    h += '<div class="row mt noprint"><button class="btn sm" data-open="proj">' + T('pj_name_h') + ' →</button></div></div>';
+    return h;
+  }
+  function sheetText() {
+    var L = ['Tunify – ' + T('sheet_name') + ' · ' + new Date().toLocaleDateString(T('_loc')), ''], q = eqCalc(S.c.eq), ta = taEval(S.c.dsp), p = curProj();
+    if (q) {
+      L.push(T('sh_eq') + ' (' + q.lbl + ')');
+      for (var pg = 0; pg < q.pages; pg++) L.push((q.pages > 1 ? T('eq_page', { n: pg + 1, m: q.pages }) + ': ' : '') + q.b.f.slice(pg * q.per, (pg + 1) * q.per).map(function (f, j) { var i = pg * q.per + j, d = q.b.db[i]; return eqName(q, i, f) + ' ' + (d > 0 ? '+' : '') + fmt(d, 1); }).join(', '));
+      L.push('');
+    }
+    if (!ta.err) { L.push(T('sh_ta')); ta.list.forEach(function (x) { L.push('- ' + x.name + ': ' + fmt(x.ms, 2) + ' ms / ' + fmt(x.dcm, 0) + ' cm'); }); L.push(''); }
+    if (p) {
+      var r = projEval(p, projCar(p));
+      L.push(T('sh_proj') + ': ' + (p.name || T('pj_untitled')));
+      r.set.forEach(function (x) { L.push('- ' + T(x.k) + ': ' + (typeof x.v === 'number' ? fmt(x.v, x.u === 'V AC' ? 1 : 0) : x.v) + ' ' + x.u); });
+      (r.dsp || []).forEach(function (c) { L.push('- ' + c.n + ' ' + dspRole(c).replace(/<[^>]+>/g, '') + ': ' + dspFilt(c).replace(/<[^>]+>/g, '')); });
+    }
+    return L.join('\n');
+  }
+  CALCS.sheet = {
+    ic: 'sheet', hidden: true,
+    form: function () {
+      return '<p class="intro">' + T('sh_intro') + '</p><div id="shbody">' + sheetHTML() + '</div>' +
+        '<div class="card noprint"><div class="row"><button class="btn ac" data-act="shprint">' + T('sh_print') + '</button><button class="btn" data-act="shcopy">' + T('ps_copy') + '</button></div><div id="shmsg"></div></div>';
+    },
+    out: function () {}
+  };
+  function printSheet() {
+    var el = $('#printArea');
+    if (!el) { el = document.createElement('div'); el.id = 'printArea'; document.body.appendChild(el); }
+    el.innerHTML = '<h1>Tunify – ' + T('sheet_name') + '</h1><p>' + new Date().toLocaleDateString(T('_loc')) + '</p>' + sheetHTML() + '<p class="pfoot">hoohanyo.github.io/Tunify</p>';
+    try { window.print(); } catch (e) { /* a böngésző nem enged nyomtatást */ }
+  }
+
   /* ===== DSP ===== */
   CALCS.dsp = {
     ic: 'clock',
@@ -1208,16 +1308,15 @@
       return '<p class="intro">' + T('dsp_intro') + '</p>' +
         '<div class="card">' + CARDH(T('dist_h'), true) + '<div class="fields">' +
         names.map(function (nm, i) { return '<div class="fld"><label>' + esc(nm) + '</label><div class="inp"><input data-row="' + i + '" inputmode="decimal" autocomplete="off" value="' + esc(showVal(s.d[i])) + '"><span class="u">cm</span></div></div>'; }).join('') +
-        '<div class="fld wide"><label>' + T('f_fsr') + '</label>' + CHIPS('fsr', [['44100', fmt(44.1, 1) + ' kHz'], ['48000', '48 kHz'], ['96000', '96 kHz']]) + '</div></div></div><div id="out"></div>';
+        '<div class="fld wide"><label>' + T('f_fsr') + '</label>' + CHIPS('fsr', [['44100', fmt(44.1, 1) + ' kHz'], ['48000', '48 kHz'], ['96000', '96 kHz']]) + '</div></div></div><div id="out"></div>' + taTest();
     },
     exampleFn: function (s) { s.d = ['112', '98', '138', '125', '', '', '170']; },
     out: function (s) {
-      var names = T('dsp_rows');
-      var r = C.timeAlign({ list: s.d.map(function (v, i) { return { name: names[i], cm: num(v) }; }), fsr: num(s.fsr) });
-      if (r.err) { $('#out').innerHTML = info(T(r.err)); return; }
-      $('#out').innerHTML = '<div class="card"><h3>' + T('dsp_h') + '</h3><table class="t"><tr><th>' + T('th_spk') + '</th><th class="n">' + T('th_dist') + '</th><th class="n">' + T('th_delay') + '</th><th class="n">' + T('th_smp') + '</th></tr>' +
-        r.list.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="n">' + fmt(x.cm, 0) + ' cm</td><td class="n"><b>' + fmt(x.ms, 2) + ' ms</b></td><td class="n">' + x.smp + '</td></tr>'; }).join('') +
-        '</table><div class="hint">' + T('dsp_hint') + '</div></div>';
+      var names = T('dsp_rows'), r = taEval(s);
+      if (r.err) { $('#out').innerHTML = info(T(r.err)) + '<div class="card">' + taSVG(names, null) + '</div>'; return; }
+      $('#out').innerHTML = '<div class="card"><h3>' + T('dsp_h') + '</h3>' + taSVG(names, r) + '<table class="t"><tr><th>' + T('th_spk') + '</th><th class="n">' + T('th_dist') + '</th><th class="n">' + T('th_delay') + '</th><th class="n">' + T('ta_th_cm') + '</th><th class="n">' + T('th_smp') + '</th></tr>' +
+        r.list.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="n">' + fmt(x.cm, 0) + '</td><td class="n"><b>' + fmt(x.ms, 2) + ' ms</b></td><td class="n">' + fmt(x.dcm, 0) + '</td><td class="n">' + x.smp + '</td></tr>'; }).join('') +
+        '</table><div class="hint">' + T('dsp_hint') + ' ' + T('ta_units') + '</div></div>';
     }
   };
 
@@ -1732,7 +1831,8 @@
       (function () { var pr = guideProg(); return '<button class="tool gbanner" data-open="guide"><span class="ti">' + ic('route') + '</span><span class="tt"><b>' + T('guide_name') + '</b><span>' + T('guide_desc') + '</span><span class="bar"><i style="width:' + pr.pct + '%"></i></span></span><span class="tag">' + pr.pct + '%</span></button>'; })() +
       '<button class="tool gbanner" data-open="diag"><span class="ti">' + ic('plug') + '</span><span class="tt"><b>' + T('diag_name') + '</b><span>' + T('diag_desc') + '</span></span></button>' +
       '<button class="tool gbanner" data-open="tone"><span class="ti">' + ic('wave') + '</span><span class="tt"><b>' + T('tone_name') + '</b><span>' + T('tone_desc') + '</span></span></button>' +
-      '<button class="tool gbanner" data-open="eq"><span class="ti">' + ic('eq') + '</span><span class="tt"><b>' + T('eq_name') + '</b><span>' + T('eq_desc') + '</span></span></button></div>' +
+      '<button class="tool gbanner" data-open="eq"><span class="ti">' + ic('eq') + '</span><span class="tt"><b>' + T('eq_name') + '</b><span>' + T('eq_desc') + '</span></span></button>' +
+      '<button class="tool gbanner" data-open="sheet"><span class="ti">' + ic('sheet') + '</span><span class="tt"><b>' + T('sheet_name') + '</b><span>' + T('sheet_desc') + '</span></span></button></div>' +
       '<h2 class="sect">' + T('home_calc') + '</h2><div class="grid">' +
       Object.keys(CALCS).filter(function (k) { return !CALCS[k].hidden; }).map(function (k) { var c = CALCS[k]; return '<button class="tool" data-open="' + k + '">' + (c.isNew ? '<i class="badge">' + T('new') + '</i>' : '') + '<span class="ti">' + ic(c.ic) + '</span><span class="tt"><b>' + T(k + '_name') + '</b><span>' + T(k + '_desc') + '</span></span></button>'; }).join('') +
       '</div><div class="ver">Tunify ' + APP_VERSION + ' · Powered by Claude</div>');
@@ -1740,7 +1840,7 @@
   function viewCalc(id) {
     // a hangolásnál a zaj és a mikrofon átrajzoláskor is szól tovább, csak elhagyáskor áll le
     if (curId === 'eq' && id !== 'eq') eqOff();
-    if (!(id === curId && (id === 'tone' || id === 'eq'))) toneOff();
+    if (!(id === curId && (id === 'tone' || id === 'eq' || id === 'dsp'))) toneOff();
     if (id !== 'proj') WZ = null;
     curId = id; var c = CALCS[id]; document.body.classList.remove('home');
     setHeader(T(id + '_name'), 'Tunify', true);
@@ -1763,7 +1863,7 @@
       '<div class="ver">Tunify ' + APP_VERSION + '<br>Powered by Claude</div>');
   }
   function go(t) {
-    tab = t; toneOff(); eqOff(); WZ = null;
+    tab = t; toneOff(); eqOff(); WZ = null; CST = []; PDIRECT = false;
     $$('#bnav button').forEach(function (b, i) { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) $('.bn-ind').style.left = (i * 25) + '%'; });
     document.body.classList.toggle('home', t === 'tools');
     if (t === 'tools') viewTools(); else if (t === 'garage') { viewGarage(); loadComm(true); } else if (t === 'help') viewHelp(); else viewSettings();
@@ -1798,7 +1898,30 @@
   function closeLang() { $('#langMenu').hidden = true; $('#langBtn').setAttribute('aria-expanded', 'false'); }
 
   /* ---------- események ---------- */
-  function openCalc(id) { history.pushState({ calc: id }, ''); viewCalc(id); }
+  /* ---------- navigáció: belső verem + egyetlen „őr” bejegyzés a böngésző előzményeiben ----------
+     A telefon Vissza gombja mindig egy lépést lép vissza az appon belül (varázsló kérdése, projekt → lista, nézet → előző nézet,
+     fül → főoldal), és csak a főoldalon lép ki. Így az előzmények nem tudnak elcsúszni a fülváltásoktól. */
+  var CST = [], ARMED = false, SKIPPOP = false, PDIRECT = false;
+  function atRoot() { return !curId && tab === 'tools'; }
+  function syncNav() {
+    if (atRoot()) { if (ARMED) { ARMED = false; SKIPPOP = true; try { history.back(); } catch (e) { SKIPPOP = false; } } }
+    else if (!ARMED) { try { history.pushState({ tunify: 1 }, ''); ARMED = true; } catch (e) { /* régi böngésző */ } }
+  }
+  function openCalc(id) { if (CST[CST.length - 1] !== id) CST.push(id); if (id === 'proj') PDIRECT = false; viewCalc(id); syncNav(); }
+  // egy lépés vissza; false, ha már a főoldalon vagyunk
+  function appBack() {
+    if (!$('#langMenu').hidden) { closeLang(); return true; }
+    if (curId === 'proj' && WZ) { if (WZ.step > 0) WZ.step--; else WZ = null; viewCalc('proj'); return true; }
+    if (curId === 'proj' && S.c.proj.cur && !PDIRECT && !SHARED) { S.c.proj.cur = null; save(); viewCalc('proj'); return true; }
+    if (curId) {
+      CST.pop(); PDIRECT = false;
+      if (CST.length && CALCS[CST[CST.length - 1]]) viewCalc(CST[CST.length - 1]); else { CST = []; go(tab); }
+      return true;
+    }
+    if (tab === 'garage' && G.edit) { G.edit = null; viewGarage(true); return true; }
+    if (tab !== 'tools') { go('tools'); return true; }
+    return false;
+  }
   function toIn(v) { return typeof v === 'number' ? String(v) : v; }
   document.addEventListener('click', function (e) {
     var pk = e.target.closest('[data-pick],[data-cbtn]');
@@ -1848,6 +1971,8 @@
     if (um) { UT.more[um.dataset.umore] = 1; reRender(); return; }
     var utp = e.target.closest('[data-utip]');
     if (utp) { UT.form = +utp.dataset.utip; reRender(); var ta = $('[data-ux=text]'); if (ta) ta.focus(); return; }
+    var tam = e.target.closest('[data-tam]');
+    if (tam && curId === 'dsp' && window.TTone) { var TTm = window.TTone; if (TONE_ST && TONE_ST.id === 'tamono') { TTm.stop(); tam.classList.remove('on'); } else { TTm.setVol(num(S.c.tone.vol) || 0.25); TTm.noise(0, false, 'tamono'); tam.classList.add('on'); } return; }
     var eqb = e.target.closest('[data-eqp],[data-eqf],[data-eqm],[data-fz],[data-fi]');
     if (eqb && curId === 'eq') { eqClick(eqb); return; }
     var tn = e.target.closest('[data-tn],[data-tnhold]');
@@ -1862,9 +1987,9 @@
     var t = e.target.closest('[data-open],[data-goto],[data-tab],[data-seg] [data-v],[data-theme-seg] [data-v],[data-act],[data-sel],#back,#themeBtn');
     if (!t) return;
     if (t.dataset.open) { openCalc(t.dataset.open); return; }
-    if (t.dataset.goto) { history.replaceState({ calc: t.dataset.goto }, ''); viewCalc(t.dataset.goto); return; }
-    if (t.dataset.tab) { if (curId) history.back(); go(t.dataset.tab); return; }
-    if (t.id === 'back') { history.back(); return; }
+    if (t.dataset.goto) { if (CST.length) CST[CST.length - 1] = t.dataset.goto; else CST.push(t.dataset.goto); viewCalc(t.dataset.goto); syncNav(); return; }
+    if (t.dataset.tab) { go(t.dataset.tab); syncNav(); return; }
+    if (t.id === 'back') { appBack(); syncNav(); return; }
     if (t.id === 'themeBtn') { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (tab === 'settings' && !curId) viewSettings(); else if (curId === 'box') CALCS.box.out(cur()); return; }
     if (t.parentNode.hasAttribute('data-theme-seg')) { S.theme = t.dataset.v; save(); applyTheme(); viewSettings(); return; }
         if (t.dataset.sel !== undefined) { cur().sel = +t.dataset.sel; save(); CALCS[curId].out(cur()); return; }
@@ -1897,7 +2022,7 @@
       tp.sub.on = '1'; tp.sub.box = bs.type; tp.sub.vb = String(Math.round(rb.vb * 10) / 10); tp.sub.fb = bs.type === 'vented' ? String(bs.fbV) : ''; tp.sub.n = String(bs.n || '1');
       save(); $('#b2p').innerHTML = MSG('ok', T('bx_done', { n: esc(tp.name || T('pj_untitled')) })) + '<div class="row mt"><button class="btn sm ac" data-act="b2popen" data-id="' + tp.id + '">' + T('pj_open') + ' →</button></div>'; return;
     }
-    if (t.dataset.act === 'b2popen') { S.c.proj.cur = t.dataset.id; S.c.proj.open = 3; save(); openCalc('proj'); return; }
+    if (t.dataset.act === 'b2popen') { S.c.proj.cur = t.dataset.id; S.c.proj.open = 3; save(); openCalc('proj'); PDIRECT = true; return; }
     if (t.dataset.act === 'popen') { S.c.proj.cur = t.dataset.id; S.c.proj.open = -1; save(); viewCalc('proj'); return; }
     if (t.dataset.act === 'pdup') { projNew((S.projects || []).filter(function (x) { return x.id === t.dataset.id; })[0]); viewCalc('proj'); return; }
     if (t.dataset.act === 'pdel') {
@@ -1911,6 +2036,11 @@
       return;
     }
     if (t.dataset.act === 'pprint') { printProj(); return; }
+    if (t.dataset.act === 'shprint') { printSheet(); return; }
+    if (t.dataset.act === 'shcopy') {
+      try { navigator.clipboard.writeText(sheetText()).then(function () { $('#shmsg').innerHTML = MSG('ok', T('ps_copied')); }, function () { $('#shmsg').innerHTML = MSG('err', T('ps_copy_fail')); }); } catch (e3) { $('#shmsg').innerHTML = MSG('err', T('ps_copy_fail')); }
+      return;
+    }
     if (t.dataset.act === 'greset') {
       if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = T('reset_sure'); t.classList.add('ac'); return; }
       S.c.guide = { done: {}, open: 0 }; save(); viewCalc('guide'); return;
@@ -1972,7 +2102,7 @@
   document.addEventListener('pointerout', untilt);
   document.addEventListener('pointercancel', untilt);
   window.addEventListener('scroll', function () { $$('.tool').forEach(function (el) { el.style.transform = ''; el.style.setProperty('--glare', '0'); }); }, { passive: true });
-  window.addEventListener('popstate', function (e) { if (e.state && e.state.calc && CALCS[e.state.calc]) viewCalc(e.state.calc); else if (curId) go(tab); });
+  window.addEventListener('popstate', function () { if (SKIPPOP) { SKIPPOP = false; return; } ARMED = false; appBack(); syncNav(); });
 
   /* ---------- indulás ---------- */
   load(); applyTheme(); applyLang();

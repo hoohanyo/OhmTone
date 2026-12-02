@@ -551,3 +551,16 @@ svg.dgm .dwg:hover .dw{stroke-width:3.6}
 #eqtip{margin-top:10px}
 .eqmap .fit.in{fill:#1a1206;font-weight:700;pointer-events:none}
 .eqpg{font-size:12px;font-weight:700;color:var(--mu);margin:10px 2px -2px;letter-spacing:.3px}
+/* ===== 1.6 Időkorrekció rajz, beállítási lap ===== */
+.tasvg{width:100%;max-width:320px;height:auto;display:block;margin:4px auto 10px}
+.tacar{fill:var(--card2);stroke:var(--line);stroke-width:2}.taglass{fill:var(--line);opacity:.6}.taseat{fill:var(--line);opacity:.5}
+.tafront{font-size:10px;fill:var(--mu);text-anchor:middle;letter-spacing:.5px}
+.taln{stroke:var(--ac);stroke-width:1.6;stroke-dasharray:4 3}.taln.far{stroke:#3b82f6}
+.tacm{font-size:8.5px;fill:var(--mu);text-anchor:middle;paint-order:stroke;stroke:var(--card2);stroke-width:3px}
+.taspk{fill:var(--ac);stroke:var(--card);stroke-width:2}.tams{font-size:10px;font-weight:700;fill:var(--tx);text-anchor:middle;paint-order:stroke;stroke:var(--card2);stroke-width:3px}
+.tahead{fill:var(--tx)}.tahl{font-size:8px;font-weight:800;fill:var(--card);text-anchor:middle}
+.shgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin:6px 0}
+.shgrid div{border:1px solid var(--line);border-radius:9px;padding:5px 6px;text-align:center;background:var(--card2)}
+.shgrid small{display:block;font-size:10.5px;color:var(--mu)}.shgrid b{font-size:15px}
+.shgrid .up b{color:var(--ac)}.shgrid .dn b{color:#3b82f6}
+@media print{#printArea .noprint{display:none!important}#printArea .card{border:none;box-shadow:none;background:#fff;padding:0;margin:0 0 12pt}#printArea .shgrid div{background:#fff;border-color:#999}#printArea .shgrid b{color:#000!important}#printArea .hint,#printArea .eqpg{color:#444}}
