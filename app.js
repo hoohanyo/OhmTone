@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.6.1';
+  var APP_VERSION = '1.6.2';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -69,7 +69,7 @@
     dsp: { fsr: '48000', d: ['', '', '', '', '', '', ''] },
     gain: { watt: '', ohm: '4' }
   };
-  var S;
+  var S, FRESH = false; // FRESH: első indítás ezen a készüléken (még nincs mentett adat)
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function detectLang() {
     var l = (navigator.languages && navigator.languages[0]) || navigator.language || 'hu';
@@ -79,6 +79,7 @@
   function load() {
     var d = null;
     try { d = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || 'null'); } catch (e) { d = null; }
+    FRESH = !d;
     S = { theme: (d && d.theme) || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
       lang: (d && LANGS.indexOf(d.lang) > -1) ? d.lang : detectLang(), c: {} };
     Object.keys(DEF).forEach(function (k) { S.c[k] = Object.assign(clone(DEF[k]), d && d.c && d.c[k] ? d.c[k] : {}); });
@@ -1859,7 +1860,7 @@
       '<div class="row"><button class="btn ac" data-act="bksave">' + T('bk_save') + '</button><label class="btn" for="bkfile">' + T('bk_load') + '</label><input type="file" id="bkfile" accept=".json,application/json" hidden></div>' +
       (S.lastBackup ? '<div class="hint">' + T('bk_last', { d: new Date(S.lastBackup).toLocaleDateString(T('_loc')) }) + '</div>' : '<div class="hint">' + T('bk_never') + '</div>') +
       '<div id="bkmsg"></div></div>' +
-      '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0">' + T('about_txt') + '</p></div>' +
+      '<div class="card"><h3>' + T('set_about') + '</h3><p class="intro" style="margin:0 0 10px">' + T('about_txt') + '</p><button class="btn" data-act="tour">' + T('set_tour') + '</button></div>' +
       '<div class="ver">Tunify ' + APP_VERSION + '<br>Powered by Claude</div>');
   }
   function go(t) {
@@ -1898,11 +1899,51 @@
   function closeLang() { $('#langMenu').hidden = true; $('#langBtn').setAttribute('aria-expanded', 'false'); }
 
   /* ---------- események ---------- */
+
+  /* ---------- üdvözlő bemutató (első indításkor, és a Beállításokból bármikor) ---------- */
+  var TOUR = -1, TOUR_N = 4;
+  function tourHTML() {
+    var i = TOUR, last = i === TOUR_N - 1, art = ['', 'project', 'eq', 'sheet'][i];
+    var h = '<div class="trcard" role="dialog" aria-modal="true" aria-labelledby="trh"><button class="trskip" data-tr="skip">' + T('tr_skip') + '</button>' +
+      '<div class="trart">' + (i === 0 ? '<div class="lcd trlcd"><div class="l1"><span>TUNIFY</span><span>ST</span></div><div class="l2">♪ ♫ ♪</div></div>' : '<span class="trico">' + ic(art) + '</span>') + '</div>' +
+      '<h2 id="trh">' + T('tr_' + (i + 1) + '_h') + '</h2><p>' + T('tr_' + (i + 1) + '_t') + '</p>';
+    if (i === 0) h += '<div class="trlang">' + LANGS.map(function (l) { return '<button class="chip' + (S.lang === l ? ' on' : '') + '" data-trl="' + l + '">' + ((window.HI18N[l] || {})._name || l.toUpperCase()) + '</button>'; }).join('') + '</div>';
+    if (i === 3) h += '<ul class="trlist">' + T('tr_4_list').map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
+    h += '<div class="trdots">' + [0, 1, 2, 3].map(function (k) { return '<i' + (k === i ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' +
+      '<div class="trbtns">' + (i > 0 ? '<button class="btn" data-tr="prev">' + T('tr_prev') + '</button>' : '<span></span>') +
+      (last ? '<button class="btn ac" data-tr="plan">' + T('tr_plan') + '</button>' : '<button class="btn ac" data-tr="next">' + T('tr_next') + '</button>') + '</div>' +
+      (last ? '<button class="trlook" data-tr="skip">' + T('tr_look') + '</button>' : '') + '</div>';
+    return h;
+  }
+  function tourShow(i) {
+    var el = $('#tour');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'tour'; document.body.appendChild(el);
+      var x0 = null;
+      el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      el.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) tourShow(Math.max(0, Math.min(TOUR_N - 1, TOUR + (dx < 0 ? 1 : -1)))); });
+    }
+    TOUR = i; el.innerHTML = tourHTML(); el.hidden = false; document.body.classList.add('tropen');
+    var f = $('[data-tr=next],[data-tr=plan]', el); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* régi böngésző */ }
+  }
+  function tourClose() {
+    var el = $('#tour'); if (el) el.hidden = true;
+    TOUR = -1; document.body.classList.remove('tropen'); S.tourDone = 1; save();
+  }
+  function tourClick(b) {
+    if (b.dataset.trl) { S.lang = b.dataset.trl; save(); applyLang(); go(tab); tourShow(TOUR); return; }
+    var a = b.dataset.tr;
+    if (a === 'next') tourShow(TOUR + 1);
+    else if (a === 'prev') tourShow(TOUR - 1);
+    else if (a === 'skip') { tourClose(); syncNav(); }
+    else if (a === 'plan') { tourClose(); openCalc('proj'); }
+  }
+
   /* ---------- navigáció: belső verem + egyetlen „őr” bejegyzés a böngésző előzményeiben ----------
      A telefon Vissza gombja mindig egy lépést lép vissza az appon belül (varázsló kérdése, projekt → lista, nézet → előző nézet,
      fül → főoldal), és csak a főoldalon lép ki. Így az előzmények nem tudnak elcsúszni a fülváltásoktól. */
   var CST = [], ARMED = false, SKIPPOP = false, PDIRECT = false;
-  function atRoot() { return !curId && tab === 'tools'; }
+  function atRoot() { return !curId && tab === 'tools' && TOUR < 0; }
   function syncNav() {
     if (atRoot()) { if (ARMED) { ARMED = false; SKIPPOP = true; try { history.back(); } catch (e) { SKIPPOP = false; } } }
     else if (!ARMED) { try { history.pushState({ tunify: 1 }, ''); ARMED = true; } catch (e) { /* régi böngésző */ } }
@@ -1910,6 +1951,7 @@
   function openCalc(id) { if (CST[CST.length - 1] !== id) CST.push(id); if (id === 'proj') PDIRECT = false; viewCalc(id); syncNav(); }
   // egy lépés vissza; false, ha már a főoldalon vagyunk
   function appBack() {
+    if (TOUR >= 0) { if (TOUR > 0) tourShow(TOUR - 1); else tourClose(); return true; }
     if (!$('#langMenu').hidden) { closeLang(); return true; }
     if (curId === 'proj' && WZ) { if (WZ.step > 0) WZ.step--; else WZ = null; viewCalc('proj'); return true; }
     if (curId === 'proj' && S.c.proj.cur && !PDIRECT && !SHARED) { S.c.proj.cur = null; save(); viewCalc('proj'); return true; }
@@ -1971,6 +2013,9 @@
     if (um) { UT.more[um.dataset.umore] = 1; reRender(); return; }
     var utp = e.target.closest('[data-utip]');
     if (utp) { UT.form = +utp.dataset.utip; reRender(); var ta = $('[data-ux=text]'); if (ta) ta.focus(); return; }
+    var trb = e.target.closest('#tour [data-tr],#tour [data-trl]');
+    if (trb) { tourClick(trb); return; }
+    if (TOUR >= 0) return;
     var tam = e.target.closest('[data-tam]');
     if (tam && curId === 'dsp' && window.TTone) { var TTm = window.TTone; if (TONE_ST && TONE_ST.id === 'tamono') { TTm.stop(); tam.classList.remove('on'); } else { TTm.setVol(num(S.c.tone.vol) || 0.25); TTm.noise(0, false, 'tamono'); tam.classList.add('on'); } return; }
     var eqb = e.target.closest('[data-eqp],[data-eqf],[data-eqm],[data-fz],[data-fi]');
@@ -2037,6 +2082,7 @@
     }
     if (t.dataset.act === 'pprint') { printProj(); return; }
     if (t.dataset.act === 'shprint') { printSheet(); return; }
+    if (t.dataset.act === 'tour') { tourShow(0); syncNav(); return; }
     if (t.dataset.act === 'shcopy') {
       try { navigator.clipboard.writeText(sheetText()).then(function () { $('#shmsg').innerHTML = MSG('ok', T('ps_copied')); }, function () { $('#shmsg').innerHTML = MSG('err', T('ps_copy_fail')); }); } catch (e3) { $('#shmsg').innerHTML = MSG('err', T('ps_copy_fail')); }
       return;
@@ -2102,6 +2148,7 @@
   document.addEventListener('pointerout', untilt);
   document.addEventListener('pointercancel', untilt);
   window.addEventListener('scroll', function () { $$('.tool').forEach(function (el) { el.style.transform = ''; el.style.setProperty('--glare', '0'); }); }, { passive: true });
+  document.addEventListener('keydown', function (e) { if (TOUR >= 0 && e.key === 'Escape') { tourClose(); syncNav(); } });
   window.addEventListener('popstate', function () { if (SKIPPOP) { SKIPPOP = false; return; } ARMED = false; appBack(); syncNav(); });
 
   /* ---------- indulás ---------- */
@@ -2127,6 +2174,7 @@
   var fromLink = readHash();
   go('tools');
   if (fromLink) openCalc('shared');
+  else if (FRESH && !S.tourDone) setTimeout(function () { tourShow(0); syncNav(); }, 750);
   window.addEventListener('hashchange', function () { if (readHash()) { go('tools'); openCalc('shared'); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { toneOff(); if (window.TMeter && window.TMeter.running()) { eqOff(); if (curId === 'eq') viewCalc('eq'); } } });
   setInterval(showDate, 60000);

@@ -1,6 +1,6 @@
 /* Tunify service worker – hálózat először, offline tartalék */
-var CACHE = 'tunify-1.6.1';
-var FILES = ['./', 'index.html', 'style.css?v=1.6.1', 'config.js?v=1.6.1', 'i18n.js?v=1.6.1', 'guide.js?v=1.6.1', 'calc.js?v=1.6.1', 'cars.js?v=1.6.1', 'templates.js?v=1.6.1', 'wiring.js?v=1.6.1', 'diagrams.js?v=1.6.1', 'tone.js?v=1.6.1', 'eq.js?v=1.6.1', 'meter.js?v=1.6.1', 'app.js?v=1.6.1', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+var CACHE = 'tunify-1.6.2';
+var FILES = ['./', 'index.html', 'style.css?v=1.6.2', 'config.js?v=1.6.2', 'i18n.js?v=1.6.2', 'guide.js?v=1.6.2', 'calc.js?v=1.6.2', 'cars.js?v=1.6.2', 'templates.js?v=1.6.2', 'wiring.js?v=1.6.2', 'diagrams.js?v=1.6.2', 'tone.js?v=1.6.2', 'eq.js?v=1.6.2', 'meter.js?v=1.6.2', 'app.js?v=1.6.2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('fetch', function (e) {
