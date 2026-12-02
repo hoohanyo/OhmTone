@@ -1,7 +1,7 @@
 /* Tunify – autóhifi tervező · felület */
 (function () {
   'use strict';
-  var APP_VERSION = '1.6.3';
+  var APP_VERSION = '1.7.0';
   var KEY = 'tunify.v1', OLD_KEY = 'hangter.v1';
   var C = window.HCalc;
 
@@ -59,7 +59,7 @@
     guide: { done: {}, open: 0 },
     proj: { cur: null, open: 0 },
     tone: { vol: '0.25' },
-    eq: { tab: 'taste', bands: '10', bass: '0', warm: '0', vocal: '0', soft: '0', air: '0', fx: '', ownf: '', per: '9', step: '1', cal: '105', meas: null, mdate: '' },
+    eq: { tab: 'taste', bands: '10', bass: '0', warm: '0', vocal: '0', soft: '0', air: '0', fx: '', ownf: '', per: '9', step: '1', saved: [], hid: '', msaved: '', cal: '105', meas: null, mdate: '' },
     diag: { topic: 'coil', n: '1', coils: '2', ohm: '4', min: '2', sel: -1, ch: '4', to: 'loc', hch: '2', kind: 'big3' },
     door: { doors: '4', dsize: 'mid', level: 'mid', spk: '165' },
     imp: { n: '2', coils: '2', ohm: '4', min: '1', sel: -1 },
@@ -884,6 +884,59 @@
     $$('i', r).forEach(function (el, i) { el.style.height = Math.max(2, Math.min(100, 100 + (t.bands[i] - mx) * 2.5)) + '%'; });
   }
   function eqOff() { if (window.TMeter && window.TMeter.running()) window.TMeter.stop(); EQ_LIVE = null; }
+  /* előtte–utána: elmentett mérések egymásra rajzolva, és hogy melyik van közelebb a célgörbéhez */
+  var EQC_COL = ['#3b82f6', '#22c55e', '#e879f9', '#f43f5e', '#14b8a6', '#eab308'];
+  function eqScore(lv, tfn) {
+    // csak az alakja számít: a mérés és a célgörbe különbségének szórása 80 Hz – 12,5 kHz között
+    var E = window.TEQ, dev = E.deviation(lv), d = [];
+    E.THIRD.forEach(function (f, i) { if (f >= 80 && f <= 12500 && isFinite(dev[i])) d.push(dev[i] - tfn(f)); });
+    if (!d.length) return null;
+    var m = d.reduce(function (x, y) { return x + y; }, 0) / d.length;
+    return Math.sqrt(d.reduce(function (x, y) { return x + (y - m) * (y - m); }, 0) / d.length);
+  }
+  function eqCompare(s, tv, fx) {
+    var E = window.TEQ, sv = s.saved || [], hid = String(s.hid || '').split(','), tfn = E.target(tv, fx);
+    var lines = sv.map(function (m, i) { return { id: m.id, name: m.name, date: m.date, lv: m.lv, col: EQC_COL[i % EQC_COL.length], on: hid.indexOf(m.id) < 0 }; });
+    if (s.meas && s.meas.length === E.THIRD.length && !s.msaved) lines.push({ id: '_now', name: T('eqc_now'), date: s.mdate, lv: s.meas, col: '#9ca3af', on: hid.indexOf('_now') < 0, now: true });
+    if (!lines.length) return '';
+    lines.forEach(function (l) { l.sc = eqScore(l.lv, tfn); });
+    // grafikon: ±12 dB, a megbízhatatlan szélek szürkén
+    var W = 340, H = 170, x0 = 26, w = 304, yc = 80, k = 5.5;
+    var y = function (d) { return (yc - Math.max(-12, Math.min(12, d)) * k).toFixed(1); };
+    var g = '<svg class="eqsvg" viewBox="0 0 ' + W + ' ' + H + '">' +
+      '<rect class="equnrel" x="' + x0 + '" y="12" width="' + (fx_(80, x0, w) - x0).toFixed(1) + '" height="136"/><rect class="equnrel" x="' + fx_(12500, x0, w).toFixed(1) + '" y="12" width="' + (x0 + w - fx_(12500, x0, w)).toFixed(1) + '" height="136"/>';
+    [-12, -6, 0, 6, 12].forEach(function (d) { g += '<line class="eqg' + (d ? '' : ' z') + '" x1="' + x0 + '" y1="' + y(d) + '" x2="' + (x0 + w) + '" y2="' + y(d) + '"/><text class="eqay" x="' + (x0 - 4) + '" y="' + (+y(d) + 3) + '">' + (d > 0 ? '+' : '') + d + '</text>'; });
+    g += eqAxis(x0, w, 12, 148);
+    var tp = ''; for (var i = 0; i <= 60; i++) { var f = 20 * Math.pow(1000, i / 60); tp += (i ? 'L' : 'M') + fx_(f, x0, w).toFixed(1) + ' ' + y(tfn(f)); }
+    g += '<path class="eqtgt" d="' + tp + '"/>';
+    lines.forEach(function (l) {
+      if (!l.on) return;
+      var dv = E.deviation(l.lv), pd = '';
+      E.THIRD.forEach(function (f, j) { pd += (j ? 'L' : 'M') + fx_(f, x0, w).toFixed(1) + ' ' + y(dv[j]); });
+      g += '<path fill="none" stroke="' + l.col + '" stroke-width="2"' + (l.now ? ' stroke-dasharray="4 3"' : '') + ' d="' + pd + '"/>';
+    });
+    g += '</svg>';
+    var h = '<div class="card"><h3>' + T('eqc_h') + '</h3><p class="hint" style="margin-top:0">' + T('eqc_txt') + '</p>' + g +
+      '<div class="eqleg"><span><i class="lt"></i>' + T('eqc_tgt') + '</span><span><i class="lu"></i>' + T('eqc_unrel') + '</span></div>' +
+      '<div class="eqclist">' + lines.map(function (l) {
+        return '<div class="eqc' + (l.on ? '' : ' off') + '"><button class="eqcv" data-eqcv="' + l.id + '" aria-label="' + T('eqc_toggle') + '"><i style="background:' + l.col + '"></i></button>' +
+          '<div class="eqcn"><b>' + esc(l.name) + '</b><small>' + esc(l.date || '') + (l.sc != null ? ' · ' + T('eqc_score', { d: fmt(l.sc, 1) }) : '') + '</small></div>' +
+          (l.now ? '' : '<button class="btn sm" data-eqcd="' + l.id + '">' + T('eqc_del') + '</button>') + '</div>';
+      }).join('') + '</div>';
+    var sc = lines.filter(function (l) { return l.sc != null && !l.now; });
+    if (sc.length >= 2) {
+      var a0 = sc[0], b0 = sc[sc.length - 1], dd = a0.sc - b0.sc;
+      h += MSG(dd > 0.3 ? 'ok' : dd < -0.3 ? 'warn' : 'info', T(dd > 0.3 ? 'eqc_better' : dd < -0.3 ? 'eqc_worse' : 'eqc_same', { a: esc(b0.name), b: esc(a0.name), d: fmt(Math.abs(dd), 1) }));
+    }
+    return h + '<p class="hint">' + T('eqc_note') + '</p></div>';
+  }
+  function eqSaveForm(s) {
+    if (!s.meas || s.msaved) return '';
+    return '<div class="card"><h3>' + T('eqc_save_h') + '</h3><p class="hint" style="margin-top:0">' + T('eqc_save_txt') + '</p>' +
+      '<div class="chips">' + T('eqc_quick').map(function (q) { return '<button class="chip" data-eqsn="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>' +
+      '<div class="fld wide mt"><label>' + T('eqc_name') + '</label><div class="inp"><input data-mname maxlength="30" autocomplete="off" placeholder="' + esc(T('eqc_quick')[0]) + '"></div></div>' +
+      '<div class="row mt"><button class="btn ac" data-eqm="save">' + T('eqc_save') + '</button></div>' + ((s.saved || []).length >= 6 ? '<div class="hint">' + T('eqc_full') + '</div>' : '') + '</div>';
+  }
   CALCS.eq = {
     ic: 'eq', hidden: true,
     form: function (s) {
@@ -937,9 +990,9 @@
       }
       if (tab === 'map') { o.innerHTML = ''; return; }
       if (tab === 'meas') {
-        if (!s.meas || s.meas.length !== E.THIRD.length) { o.innerHTML = ''; return; }
+        if (!s.meas || s.meas.length !== E.THIRD.length) { o.innerHTML = eqCompare(s, tv, fx); return; }
         var r = E.fromMeasure(s.meas, tv, fx);
-        o.innerHTML = '<div class="card">' + MSG('ok', T('eqm_done', { d: esc(s.mdate || '') })) + '<p class="hint">' + T('eqm_done_txt') + '</p><div class="row"><button class="btn sm" data-eqm="clear">' + T('eqm_clear') + '</button></div></div>' + eqResult(r.fn, s, r.dev);
+        o.innerHTML = '<div class="card">' + MSG('ok', T('eqm_done', { d: esc(s.mdate || '') })) + '<p class="hint">' + T('eqm_done_txt') + '</p><div class="row"><button class="btn sm" data-eqm="clear">' + T('eqm_clear') + '</button></div></div>' + eqResult(r.fn, s, r.dev) + eqSaveForm(s) + eqCompare(s, tv, fx);
         return;
       }
       var note = tab === 'fix' && !Object.keys(fx).length ? MSG('info', T('eq_fix_none')) : '';
@@ -948,6 +1001,9 @@
   };
   function eqClick(b) {
     var s = cur(), E = window.TEQ, yy = window.scrollY, re = function () { save(); viewCalc('eq'); window.scrollTo(0, yy); };
+    if (b.dataset.eqsn) { var mi = $('[data-mname]'); if (mi) mi.value = b.dataset.eqsn; return; }
+    if (b.dataset.eqcv) { var hd = String(s.hid || '').split(',').filter(Boolean), ix = hd.indexOf(b.dataset.eqcv); if (ix > -1) hd.splice(ix, 1); else hd.push(b.dataset.eqcv); s.hid = hd.join(','); re(); return; }
+    if (b.dataset.eqcd) { s.saved = (s.saved || []).filter(function (m) { return m.id !== b.dataset.eqcd; }); if (s.msaved === b.dataset.eqcd) s.msaved = ''; re(); return; }
     if (b.dataset.eqp) { var pr = E.PRESETS[b.dataset.eqp]; E.TASTE.forEach(function (k) { s[k] = String(pr[k]); }); re(); return; }
     if (b.dataset.eqf) {
       var fx = eqFx(s);
@@ -978,7 +1034,13 @@
     }
     if (m === 'pink') { var TT2 = window.TTone; if (!TT2) return; if (TONE_ST && TONE_ST.id === 'eqpink') TT2.stop(); else { TT2.setVol(num(S.c.tone.vol) || 0.25); TT2.noise(0, false, 'eqpink'); } setTimeout(re, 30); return; }
     if (m === 'wav') { var a = document.createElement('a'); a.href = URL.createObjectURL(M.pinkWav(60)); a.download = 'tunify_pink_noise_60s.wav'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return; }
-    if (m === 'clear') { s.meas = null; s.mdate = ''; re(); return; }
+    if (m === 'clear') { s.meas = null; s.mdate = ''; s.msaved = ''; re(); return; }
+    if (m === 'save' && s.meas) {
+      var nm = ($('[data-mname]') || {}).value || T('eqc_quick')[0], id = 'm' + Date.now().toString(36);
+      s.saved = (s.saved || []).concat([{ id: id, name: String(nm).trim().slice(0, 30) || T('eqc_quick')[0], date: s.mdate, lv: s.meas.slice() }]);
+      if (s.saved.length > 6) s.saved = s.saved.slice(-6);
+      s.msaved = id; re(); return;
+    }
     if (m === 'cap' && M.running()) {
       b.disabled = true; var c = $('#eqcapmsg'), left = 8;
       if (c) c.innerHTML = MSG('info', T('eqm_capping', { s: left }));
@@ -989,7 +1051,7 @@
         // ha alig van jel (nem szól a zaj), nem mentjük
         var mx = Math.max.apply(null, lv);
         if (mx < -95) { var c2 = $('#eqcapmsg'); if (c2) c2.innerHTML = MSG('err', T('eqm_quiet')); b.disabled = false; return; }
-        s.meas = lv.map(function (x) { return Math.round(x * 10) / 10; }); s.mdate = new Date().toLocaleString(T('_loc'), { dateStyle: 'short', timeStyle: 'short' });
+        s.meas = lv.map(function (x) { return Math.round(x * 10) / 10; }); s.msaved = ''; s.mdate = new Date().toLocaleString(T('_loc'), { dateStyle: 'short', timeStyle: 'short' });
         if (curId === 'eq') re(); else save();
       });
     }
@@ -2023,7 +2085,7 @@
     if (TOUR >= 0) return;
     var tam = e.target.closest('[data-tam]');
     if (tam && curId === 'dsp' && window.TTone) { var TTm = window.TTone; if (TONE_ST && TONE_ST.id === 'tamono') { TTm.stop(); tam.classList.remove('on'); } else { TTm.setVol(num(S.c.tone.vol) || 0.25); TTm.noise(0, false, 'tamono'); tam.classList.add('on'); } return; }
-    var eqb = e.target.closest('[data-eqp],[data-eqf],[data-eqm],[data-fz],[data-fi]');
+    var eqb = e.target.closest('[data-eqp],[data-eqf],[data-eqm],[data-fz],[data-fi],[data-eqsn],[data-eqcv],[data-eqcd]');
     if (eqb && curId === 'eq') { eqClick(eqb); return; }
     var tn = e.target.closest('[data-tn],[data-tnhold]');
     if (tn && curId === 'tone') { toneClick(tn); return; }
