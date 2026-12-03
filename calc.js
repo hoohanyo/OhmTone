@@ -130,7 +130,7 @@
     { id: '165', cm: '16,5', inch: '6,5"', cut: [142], depth: [55, 70], hpf: [80, 50] },
     { id: '200', cm: '20', inch: '8"', cut: [184], depth: [75, 95], hpf: [60, 40] },
     { id: '4x6', cm: '10×15', inch: '4×6"', cut: [90, 140], depth: [45, 55], hpf: [120, 100] },
-    { id: '5x7', cm: '13×18', inch: '5×7"', cut: [115, 165], depth: [55, 65], hpf: [90, 70] },
+    { id: '5x7', cm: '13×18', inch: '5×7" / 6×8"', cut: [115, 165], depth: [55, 65], hpf: [90, 70] },
     { id: '6x9', cm: '15×23', inch: '6×9"', cut: [150, 222], depth: [75, 95], hpf: [70, 45] }
   ];
   function spkById(id) { for (var i = 0; i < SPK.length; i++) if (SPK[i].id === id) return SPK[i]; return null; }
